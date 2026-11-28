@@ -22,7 +22,7 @@ jobs:
       - uses: actions/checkout@v7
 
       - name: Toolchain
-        run: rustup update stable --no-self-update && rustup default stable
+        run: rustup toolchain install
 
       - name: Lint
         run: make lint

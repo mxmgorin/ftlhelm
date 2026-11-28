@@ -1,7 +1,8 @@
 # Building
 
 Needs Rust for `x86_64-unknown-linux-gnu` and a C compiler for `ftlhelm_probe`. The only
-crate dependency is `libc`.
+crate dependency is `libc`. The Rust version is pinned in `rust-toolchain.toml`; rustup
+installs it on the first build.
 
 The PortMaster port's files are in `packaging/portmaster/`.
 

@@ -30,7 +30,7 @@ jobs:
           fi
 
       - name: Toolchain
-        run: rustup update stable --no-self-update && rustup default stable
+        run: rustup toolchain install
 
       - name: Build
         run: |

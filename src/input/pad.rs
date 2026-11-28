@@ -563,8 +563,8 @@ impl Layer {
         let raw_button = |b: usize| self.pad.raw_for(dev, b);
         // SAFETY: the engine's button queries on a connected pad.
         let pressed = |raw: i32| raw >= 0 && unsafe { (a.joy_button_state)(dev, raw) } != 0;
-        for b in 0..SIL_BUTTONS {
-            p.down[b] = pressed(raw_button(b));
+        for (b, down) in p.down[..SIL_BUTTONS].iter_mut().enumerate() {
+            *down = pressed(raw_button(b));
         }
         if sdl.is_none() {
             let read = p.down;
