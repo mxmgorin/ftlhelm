@@ -3,7 +3,7 @@
 //! ever built from a game address or a pointer field of another `Obj`, so the reads below
 //! trust the game's layout.
 
-use std::ffi::{c_char, c_void, CStr};
+use std::ffi::{CStr, c_char, c_void};
 use std::ptr::NonNull;
 
 use super::api::{Point, Ptr, Rect};
@@ -91,11 +91,7 @@ impl Obj {
     pub fn vec_len(self, elem: usize) -> usize {
         let b = self.get::<usize>(VECTOR_BEGIN);
         let e = self.get::<usize>(VECTOR_END);
-        if b != 0 && e >= b {
-            (e - b) / elem
-        } else {
-            0
-        }
+        if b != 0 && e >= b { (e - b) / elem } else { 0 }
     }
 
     /// Element count of the std::vector of pointers at this address.

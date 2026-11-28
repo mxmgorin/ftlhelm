@@ -23,7 +23,7 @@ use std::f32::consts::SQRT_2;
 use std::sync::Mutex;
 
 use crate::core::util::log;
-use crate::game::api::{api, CppVector, GlColor, Ptr, Rect};
+use crate::game::api::{CppVector, GlColor, Ptr, Rect, api};
 use crate::game::ipad_art;
 use crate::game::mem::Obj;
 use crate::game::offsets::{TEXTURE_H, TEXTURE_W};
@@ -923,7 +923,7 @@ impl Images {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::fake::{calls, live_strings, with_game, Call};
+    use crate::game::fake::{Call, calls, live_strings, with_game};
     use std::collections::BTreeSet;
 
     /// The primitives the calls since the last look built, and those they destroyed.

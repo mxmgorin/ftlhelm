@@ -4,11 +4,12 @@
 use super::draw::*;
 use super::glyph::{Glyph, HELP_GLYPH, LETTER_A, LETTER_B, LETTER_X, LETTER_Y, TEXT_GLYPH};
 use super::wheel::Plate;
-use crate::config::layout::{truncate_label, Action, Builtin, WheelDef, WheelKind, WHEEL_SLOTS};
+use crate::config::layout::{Action, Builtin, WHEEL_SLOTS, WheelDef, WheelKind, truncate_label};
 use crate::config::settings::{
-    is_switch, option_name, Tuning, AUTOPAUSE_ALL, BADGE_KEY, CANCEL_PAUSE_KEY, CREW_MARKER_KEY, FLICK_THRESHOLD_KEY,
-    FOCUS_BRACKETS_KEY, FOCUS_REPEAT_KEY, FRAME_FILTER_KEY, HUD_SHIFT_KEY, IPAD_BEACONS_KEY, POINTER_SIZE_KEY,
-    ROOM_CREW_PICK_KEY, RUMBLE_KEY, SPEED_LEVEL_KEY, SWAP_ALL, SWAP_BUTTONS_KEY, SWAP_XY, TAP_HOLD_KEY, TOUCH_KEY,
+    AUTOPAUSE_ALL, BADGE_KEY, CANCEL_PAUSE_KEY, CREW_MARKER_KEY, FLICK_THRESHOLD_KEY, FOCUS_BRACKETS_KEY,
+    FOCUS_REPEAT_KEY, FRAME_FILTER_KEY, HUD_SHIFT_KEY, IPAD_BEACONS_KEY, POINTER_SIZE_KEY, ROOM_CREW_PICK_KEY,
+    RUMBLE_KEY, SPEED_LEVEL_KEY, SWAP_ALL, SWAP_BUTTONS_KEY, SWAP_XY, TAP_HOLD_KEY, TOUCH_KEY, Tuning, is_switch,
+    option_name,
 };
 use crate::game::actions::{move_drone, move_weapon};
 use crate::game::mem::Obj;
@@ -166,11 +167,7 @@ pub(super) fn show_tuning(pl: &mut Plate, tuning: Tuning) {
 /// The button swap plate's glyph for swap flags `swaps`: the X/Y pair while it is swapped
 /// alone, else the A/B pair.
 pub(super) fn swap_glyph(swaps: i32) -> Glyph {
-    if swaps == SWAP_XY {
-        Glyph::Buttons(LETTER_X, LETTER_Y)
-    } else {
-        Glyph::Buttons(LETTER_A, LETTER_B)
-    }
+    if swaps == SWAP_XY { Glyph::Buttons(LETTER_X, LETTER_Y) } else { Glyph::Buttons(LETTER_A, LETTER_B) }
 }
 
 /// The glyph of a `set` plate whose setting has a look of its own.

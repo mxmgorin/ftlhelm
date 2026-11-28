@@ -111,11 +111,7 @@ fn window_map() -> Option<WindowMap> {
     let l = layout();
     let scale = |off| {
         let m = app.f32(off);
-        if m <= 0.0 {
-            1.0
-        } else {
-            m
-        }
+        if m <= 0.0 { 1.0 } else { m }
     };
     Some(WindowMap {
         scale: [scale(l.capp_mouse_modifier_x), scale(l.capp_mouse_modifier_y)],

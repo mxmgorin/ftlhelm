@@ -9,8 +9,8 @@
 
 use std::ffi::{c_int, c_void};
 use std::ops::Range;
-use std::sync::atomic::{compiler_fence, AtomicBool, AtomicU8, Ordering};
 use std::sync::OnceLock;
+use std::sync::atomic::{AtomicBool, AtomicU8, Ordering, compiler_fence};
 
 use super::hook::mapping_of;
 use super::util::{log, log_unlocked};

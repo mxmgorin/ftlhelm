@@ -4,7 +4,7 @@
 use std::ffi::c_void;
 use std::sync::atomic::{AtomicPtr, Ordering};
 
-use super::api::{api, Point, Ptr, Rect};
+use super::api::{Point, Ptr, Rect, api};
 use super::mem::Obj;
 use super::offsets::*;
 use super::string::GameString;
@@ -542,11 +542,7 @@ fn lockdown_charged(crystal: Obj) -> bool {
 
 /// A crystal's lockdown charge, from 0 to 1.
 fn lockdown_charge(crystal: Obj) -> f32 {
-    if lockdown_charged(crystal) {
-        1.0
-    } else {
-        crystal.f32(CRYSTAL_CHARGE) / crystal.f32(CRYSTAL_CHARGE_FULL)
-    }
+    if lockdown_charged(crystal) { 1.0 } else { crystal.f32(CRYSTAL_CHARGE) / crystal.f32(CRYSTAL_CHARGE_FULL) }
 }
 
 /// The lockdown of the player's living crystals: the selected ones are in question, all of them
@@ -606,7 +602,7 @@ pub fn fps_control() -> Obj {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::fake::{live_strings, set_tutorial_running, with_game, Game};
+    use crate::game::fake::{Game, live_strings, set_tutorial_running, with_game};
 
     #[test]
     fn the_topmost_window_gives_the_rect() {

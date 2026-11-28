@@ -3,7 +3,7 @@
 //! each frame and scaled as SIL scales its own: a stick to -1..1, a trigger from -1 at rest.
 
 use crate::input::evdev::{Axis, EventNode};
-use crate::input::sdl_map::{self, MappedAxis, AXES, STICK_AXES};
+use crate::input::sdl_map::{self, AXES, MappedAxis, STICK_AXES};
 
 /// A stick axis must rest within this of its centre, scaled, for the mapping to take over.
 const CENTRED: f32 = 0.5;
@@ -21,11 +21,7 @@ pub struct SdlSticks {
 fn scaled(v: i32, a: &Axis, inverted: bool) -> f32 {
     let span = a.max as i64 - a.min as i64;
     let s = ((2 * (v as i64 - a.min as i64)) as f32 / span as f32 - 1.0).clamp(-1.0, 1.0);
-    if inverted {
-        -s
-    } else {
-        s
-    }
+    if inverted { -s } else { s }
 }
 
 /// Why the mapping's axes leave the sticks to SIL.

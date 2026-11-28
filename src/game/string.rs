@@ -1,9 +1,9 @@
 //! The game's std::string: the copy-on-write layout, one pointer to NUL-terminated
 //! characters, built and destroyed through the constructors in the binary.
 
-use std::ffi::{c_char, c_void, CStr, CString};
+use std::ffi::{CStr, CString, c_char, c_void};
 
-use super::api::{api, Ptr};
+use super::api::{Ptr, api};
 
 /// A std::string of the game's own, released on drop.
 pub struct GameString(Ptr);

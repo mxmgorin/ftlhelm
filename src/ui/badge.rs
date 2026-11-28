@@ -172,11 +172,7 @@ fn place(banner: Option<(f32, f32, f32)>, line_w: Option<f32>, paused: bool, vie
     }
     let span = |lo: f32, hi: f32, from: f32, to: f32| {
         let (from, to) = (from + VIEW_MARGIN, to - VIEW_MARGIN);
-        if hi - lo > to - from {
-            (from + to - lo - hi) / 2.0
-        } else {
-            clampf(0.0, from - lo, to - hi)
-        }
+        if hi - lo > to - from { (from + to - lo - hi) / 2.0 } else { clampf(0.0, from - lo, to - hi) }
     };
     if boxes.is_empty() {
         return p;
@@ -340,7 +336,7 @@ mod tests {
     use super::*;
     use crate::config::layout::LABEL_CHARS;
     use crate::game::actions::Volley;
-    use crate::game::fake::{with_game, WEAPON_SIZE};
+    use crate::game::fake::{WEAPON_SIZE, with_game};
 
     const BANNER: (f32, f32, f32) = (264.0, 72.0, 49.0);
     const LINE_W: f32 = 200.0;

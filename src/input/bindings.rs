@@ -1,11 +1,11 @@
 //! The binding engine: state stack lookup, tap and hold resolution, builtins, and where
 //! wheels may open.
 
-use crate::config::layout::{Action, Binding, Builtin, Input, Layout, Slot, SlotMode, State, INPUT_COUNT, MAX_STATES};
-use crate::config::settings::{tunable, AUTOPAUSE_KEY};
+use crate::config::layout::{Action, Binding, Builtin, INPUT_COUNT, Input, Layout, MAX_STATES, Slot, SlotMode, State};
+use crate::config::settings::{AUTOPAUSE_KEY, tunable};
 use crate::core::layer::Layer;
 use crate::core::util::{log, now_s};
-use crate::game::actions::{self, key_down, key_up, set_shift, tap_key, toggle_pause, MouseButton};
+use crate::game::actions::{self, MouseButton, key_down, key_up, set_shift, tap_key, toggle_pause};
 use crate::game::api::api;
 use crate::game::offsets::*;
 use crate::game::state;
@@ -429,7 +429,7 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::game::api::Rect;
-    use crate::game::fake::{calls, with_game, Call};
+    use crate::game::fake::{Call, calls, with_game};
 
     const PAGES: &str = "[controls]\nl1 = hold_state depower\nr1 = hold_state solo\na = space\nb = esc\n\
                          [controls:depower]\noverlay = parent\na = 1 add_shift\n\

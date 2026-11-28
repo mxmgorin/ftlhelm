@@ -1,7 +1,7 @@
 //! Pad reading through the SIL joystick API: face labels, sticks and triggers as digital
 //! inputs, flicks, and the per-frame dispatch.
 
-use crate::config::layout::{Input, Slot, SlotMode, INPUT_COUNT, SIL_BUTTONS, SLOT_COUNT};
+use crate::config::layout::{INPUT_COUNT, Input, SIL_BUTTONS, SLOT_COUNT, Slot, SlotMode};
 use crate::config::settings::{AUTOPAUSE_AIM, FLICK_OFF, SWAP_AB, SWAP_XY};
 use crate::core::layer::Layer;
 use crate::core::util::{log, nul_terminated};
@@ -10,13 +10,13 @@ use crate::game::actions::{mouse_move, toggle_pause};
 use crate::game::api::api;
 use crate::game::mem::Obj;
 use crate::game::offsets::{
-    EVDEV_INFO_SIZE, EVDEV_KEY_BITS, EVDEV_KEY_CODES, EVDEV_NAME, EVDEV_NAME_LEN, SILJOY_EVENT_DEV, SILJOY_NUM_BUTTONS,
-    SILJOY_PRODUCT, SILJOY_SIZE, SILJOY_VENDOR, SIL_TABLE_LEN,
+    EVDEV_INFO_SIZE, EVDEV_KEY_BITS, EVDEV_KEY_CODES, EVDEV_NAME, EVDEV_NAME_LEN, SIL_TABLE_LEN, SILJOY_EVENT_DEV,
+    SILJOY_NUM_BUTTONS, SILJOY_PRODUCT, SILJOY_SIZE, SILJOY_VENDOR,
 };
 use crate::game::state;
 use crate::game::zones::ship_center;
 use crate::input::evdev::EventNode;
-use crate::input::sdl_map::{self, MappedAxis, Resolved, SdlMap, AXES, AXIS_LABELS};
+use crate::input::sdl_map::{self, AXES, AXIS_LABELS, MappedAxis, Resolved, SdlMap};
 use crate::input::sdl_sticks::{Kept, SdlSticks};
 use crate::ui::overlay::{Notice, PAD_LOST_NOTICE};
 
@@ -888,8 +888,8 @@ mod tests {
     use crate::config::layout::Layout;
     use crate::core::util::now_s;
     use crate::game::api::Rect;
-    use crate::game::fake::{calls, set_pad, set_pads, with_game, Call, FakePad};
-    use crate::game::offsets::{layout, KEY_SPACE, MOUSE_AIMING};
+    use crate::game::fake::{Call, FakePad, calls, set_pad, set_pads, with_game};
+    use crate::game::offsets::{KEY_SPACE, MOUSE_AIMING, layout};
     use crate::game::zones::{Zone, ZoneKind};
     use crate::input::bindings::Source;
 

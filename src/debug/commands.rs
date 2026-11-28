@@ -7,14 +7,14 @@ use std::os::unix::fs::OpenOptionsExt;
 use crate::config::layout::{Input, Slot, SlotMode};
 use crate::core::layer::Layer;
 use crate::core::util::log;
-use crate::game::actions::{key_down, key_up, shift_count, MouseButton};
+use crate::game::actions::{MouseButton, key_down, key_up, shift_count};
 use crate::game::api::api;
 use crate::game::offsets::*;
 use crate::game::state;
-use crate::game::zones::{hud_boxes, ZoneKind};
+use crate::game::zones::{ZoneKind, hud_boxes};
 use crate::input::bindings::Source;
 use crate::input::touch::TouchPhase;
-use crate::ui::draw::{text_width, WHEEL_FONT};
+use crate::ui::draw::{WHEEL_FONT, text_width};
 
 const CMD_ENV: &str = "FTLHELM_CMD";
 const CMD_BUF: usize = 512;
@@ -84,11 +84,20 @@ impl Layer {
 
     fn dump_state(&self) {
         let wheel = self.wheel.open.and_then(|w| self.layout.wheels.get(w)).map_or("-", |w| &w.name);
-        log!("state: {}; wheel {wheel} sel {}; shift {}; dpad {}, left {}, right {}; aiming {} crew {} paused {} menu {} precision {}",
-             self.stack_names().join(" "), self.wheel.sel.map_or(-1, |s| s as i64), shift_count(),
-             mode_name(self.slot_mode(Slot::Dpad)), mode_name(self.slot_mode(Slot::LStick)),
-             mode_name(self.slot_mode(Slot::RStick)), state::aiming() as i32, state::any_crew_selected() as i32,
-             state::game_paused() as i32, state::menu_paused() as i32, self.bind.precision as i32);
+        log!(
+            "state: {}; wheel {wheel} sel {}; shift {}; dpad {}, left {}, right {}; aiming {} crew {} paused {} menu {} precision {}",
+            self.stack_names().join(" "),
+            self.wheel.sel.map_or(-1, |s| s as i64),
+            shift_count(),
+            mode_name(self.slot_mode(Slot::Dpad)),
+            mode_name(self.slot_mode(Slot::LStick)),
+            mode_name(self.slot_mode(Slot::RStick)),
+            state::aiming() as i32,
+            state::any_crew_selected() as i32,
+            state::game_paused() as i32,
+            state::menu_paused() as i32,
+            self.bind.precision as i32
+        );
         let fps = state::fps_control();
         // SAFETY: the step cap float placed by redirect_step_cap.
         let cap = self.actions.step_cap.map_or(-1.0, |c| unsafe { (c as *const f32).read() });

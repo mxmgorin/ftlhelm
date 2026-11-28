@@ -9,7 +9,7 @@ use super::beam::BeamLine;
 use super::mem::Obj;
 use super::offsets::*;
 use super::state;
-use super::zones::{ship_center, ZoneKind};
+use super::zones::{ZoneKind, ship_center};
 use crate::core::layer::Layer;
 use crate::core::util::log;
 
@@ -630,7 +630,7 @@ mod tests {
     use super::*;
     use crate::core::util::now_s;
     use crate::game::api::{Point, Rect};
-    use crate::game::fake::{calls, with_game, Call, Game, WEAPON_SIZE};
+    use crate::game::fake::{Call, Game, WEAPON_SIZE, calls, with_game};
     use crate::game::zones::Zone;
     use std::mem::size_of;
 

@@ -5,23 +5,23 @@
 use std::f32::consts::{PI, SQRT_2};
 
 use super::draw::*;
-use super::glyph::{draw_glyph, Glyph};
+use super::glyph::{Glyph, draw_glyph};
 use super::overlay::band_text_top;
 use super::plates::{
-    armament_of, crew_plates, is_knob, layout_plates, show_tuning, swap_glyph, system_plates, times, weapon_slot,
-    Armament, AUTOPAUSE_BADGES, AUTO_BADGE, SWAP_BADGES, ZOOM_OFF_BADGE,
+    AUTO_BADGE, AUTOPAUSE_BADGES, Armament, SWAP_BADGES, ZOOM_OFF_BADGE, armament_of, crew_plates, is_knob,
+    layout_plates, show_tuning, swap_glyph, system_plates, times, weapon_slot,
 };
 use super::text::{self, TEXT_SCALE_AUTO, TEXT_SIZES};
 use super::zoom::{self, ZOOM_AUTO, ZOOM_MIN};
-use crate::config::layout::{Action, Builtin, WheelKind, WHEEL_SLOTS};
+use crate::config::layout::{Action, Builtin, WHEEL_SLOTS, WheelKind};
 use crate::config::settings::{
-    option_name, Tuning, AUTOPAUSE_AIM, AUTOPAUSE_ALL, AUTOPAUSE_WHEEL, FRAME_FILTER_KEY, HUD_SHIFT_KEY,
-    SWAP_BUTTONS_KEY, TOUCH_KEY,
+    AUTOPAUSE_AIM, AUTOPAUSE_ALL, AUTOPAUSE_WHEEL, FRAME_FILTER_KEY, HUD_SHIFT_KEY, SWAP_BUTTONS_KEY, TOUCH_KEY,
+    Tuning, option_name,
 };
 use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
-use crate::game::actions::{self, tap_key, toggle_pause, MouseButton};
-use crate::game::api::{api, GlColor, Ptr};
+use crate::game::actions::{self, MouseButton, tap_key, toggle_pause};
+use crate::game::api::{GlColor, Ptr, api};
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
 use crate::game::state;
@@ -340,11 +340,7 @@ fn plate_frame(pl: &Plate, cx: f32, cy: f32, selected: bool) -> Frame<'static> {
 
 /// The size and the centre height of the icon box of a plate centred at cy.
 fn icon_box(pl: &Plate, cy: f32) -> (f32, f32) {
-    if pl.pips > 0 {
-        (PIP_ICON, cy - WHEEL_TILE / 2.0 + CONTENT_INSET + PIP_ICON / 2.0)
-    } else {
-        (TILE_ICON, cy)
-    }
+    if pl.pips > 0 { (PIP_ICON, cy - WHEEL_TILE / 2.0 + CONTENT_INSET + PIP_ICON / 2.0) } else { (TILE_ICON, cy) }
 }
 
 /// Draws a plate's icon, portrait or label, its label `label_k` times the font's size, and
@@ -904,9 +900,9 @@ impl Layer {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::config::layout::{Input, Layout, LABEL_CHARS};
+    use crate::config::layout::{Input, LABEL_CHARS, Layout};
     use crate::config::settings::{FLICK_ON, SWAP_ALL};
-    use crate::game::fake::{calls, with_game, Call, Game, WEAPON_SIZE};
+    use crate::game::fake::{Call, Game, WEAPON_SIZE, calls, with_game};
     use crate::ui::draw::rects_of;
     use crate::ui::glyph::{HELP_GLYPH, LETTER_A, LETTER_B, LETTER_X, LETTER_Y, TEXT_GLYPH};
     use crate::ui::plates::{EMPTY_LABEL, LOCKDOWN_PIPS, OFF_BADGE, ON_BADGE, SWITCH_PIPS, WEAPON_ICON_SHIFT};

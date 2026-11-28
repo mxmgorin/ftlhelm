@@ -12,7 +12,7 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::core::layer::Layer;
 use crate::core::util::log;
-use crate::game::api::{api, GlColor, Ptr, Rect};
+use crate::game::api::{GlColor, Ptr, Rect, api};
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
 use crate::game::state;
@@ -180,7 +180,7 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::config::settings::Settings;
-    use crate::game::fake::{self, with_game, Call};
+    use crate::game::fake::{self, Call, with_game};
 
     #[test]
     fn a_set_swaps_only_while_on_and_never_for_the_layer() {

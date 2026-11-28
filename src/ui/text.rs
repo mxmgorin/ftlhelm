@@ -11,15 +11,15 @@
 
 use std::cell::UnsafeCell;
 use std::ffi::c_int;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
-use crate::game::api::{api, FontData, Point, Rect};
+use crate::game::api::{FontData, Point, Rect, api};
 use crate::game::mem::Obj;
 use crate::game::offsets::{
-    layout, BODY_FONTS, CHOICE_FRAME, FRAME_RECT, GAME_H, TOOLTIP_BOTTOM, TOOLTIP_PAD_H, TOOLTIP_TITLE_PAD_H,
+    BODY_FONTS, CHOICE_FRAME, FRAME_RECT, GAME_H, TOOLTIP_BOTTOM, TOOLTIP_PAD_H, TOOLTIP_TITLE_PAD_H, layout,
 };
 use crate::ui::zoom::Span;
 

@@ -1,10 +1,10 @@
 //! Layout parsing: gptokeyb2-style [controls] states, HOLD | TAP bindings, builtins, and
 //! [wheel:NAME] sections with plate labels and icons.
 
-use crate::config::settings::{tunable, Settings};
+use crate::config::settings::{Settings, tunable};
 use crate::core::layer::Layer;
 use crate::core::util::log;
-use crate::game::offsets::{KEY_ENTER, KEY_ESCAPE, KEY_F1, KEY_F_COUNT, KEY_LSHIFT, KEY_SPACE};
+use crate::game::offsets::{KEY_ENTER, KEY_ESCAPE, KEY_F_COUNT, KEY_F1, KEY_LSHIFT, KEY_SPACE};
 
 /// The shipped layout: every binding, wheel and setting at its default.
 pub const DEFAULT_LAYOUT: &str = include_str!("../../config/ftlhelm.ini");
@@ -293,11 +293,7 @@ impl Layout {
                 log!("layout: bad {tok} for {key}");
                 return None;
             };
-            if tok == "wheel" {
-                Action::Wheel(idx)
-            } else {
-                Action::State(idx)
-            }
+            if tok == "wheel" { Action::Wheel(idx) } else { Action::State(idx) }
         } else if tok == "set" {
             let Some(i) = toks.next().and_then(tunable) else {
                 log!("layout: set for {key} takes a switch or a stepped setting");

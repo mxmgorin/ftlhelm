@@ -22,9 +22,9 @@
 //! The frame blit is one textured quad whose texture is frame-sized: the whole draw takes
 //! the filter's key, and `size` maps its texcoords to texels.
 
-use std::ffi::{c_char, c_int, c_uint, CStr};
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
+use std::ffi::{CStr, c_char, c_int, c_uint};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use crate::core::util::log;
 use crate::game::api::api;
@@ -113,11 +113,7 @@ static STATE: Mutex<State> = Mutex::new(State::Uninstalled);
 /// The key for a primitive the engine keyed as `key`: marked as the filter's while a shrunk
 /// frame blit draws.
 fn filter_key(key: c_uint, filtering: bool) -> c_uint {
-    if filtering && key != INVALID_KEY {
-        key | FILTER_KEY
-    } else {
-        key
-    }
+    if filtering && key != INVALID_KEY { key | FILTER_KEY } else { key }
 }
 
 // The engine's callback signature: a primitive's type, its attribute counts and render state.

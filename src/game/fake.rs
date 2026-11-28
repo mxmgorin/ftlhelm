@@ -12,7 +12,7 @@
 //! The renderer's primitives are distinct addresses, each build recorded; drawing them and
 //! the matrix and colour state do nothing.
 
-use std::ffi::{c_char, c_int, c_uint, c_void, CStr, CString};
+use std::ffi::{CStr, CString, c_char, c_int, c_uint, c_void};
 use std::mem::{size_of, size_of_val};
 use std::sync::atomic::{AtomicIsize, AtomicUsize, Ordering};
 use std::sync::{Mutex, MutexGuard, OnceLock};

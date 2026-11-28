@@ -24,11 +24,11 @@ use std::collections::VecDeque;
 
 use crate::core::layer::Layer;
 use crate::core::util::{log, now_s};
-use crate::game::actions::{toggle_pause, MouseButton};
-use crate::game::api::{api, Rect};
+use crate::game::actions::{MouseButton, toggle_pause};
+use crate::game::api::{Rect, api};
 use crate::game::state;
-use crate::game::zones::{hud_boxes, HudBox, ZoneKind};
-use crate::ui::draw::{draw_ring_timer, RING_LIT_COLOR, RING_READY_COLOR, RING_SEGMENTS};
+use crate::game::zones::{HudBox, ZoneKind, hud_boxes};
+use crate::ui::draw::{RING_LIT_COLOR, RING_READY_COLOR, RING_SEGMENTS, draw_ring_timer};
 
 /// Events kept for the next frame; past this many, further moves are dropped.
 const MAX_QUEUED_EVENTS: usize = 64;
@@ -729,11 +729,11 @@ mod tests {
     use super::*;
     use crate::config::layout::Input;
     use crate::game::api::Point;
-    use crate::game::fake::{calls, with_game, Call, WEAPON_SIZE};
+    use crate::game::fake::{Call, WEAPON_SIZE, calls, with_game};
     use crate::game::offsets::{
-        ARMAMENTBOX_HIT, ARMAMENTBOX_ITEM, ARMAMENT_BOXES, COMBAT_WEAPON_CONTROL, CREW_POTENTIAL, CREW_SELECTED,
+        ARMAMENT_BOXES, ARMAMENTBOX_HIT, ARMAMENTBOX_ITEM, COMBAT_WEAPON_CONTROL, CREW_POTENTIAL, CREW_SELECTED,
         GAME_H, GAME_W, GUI_COMBAT_CONTROL, GUI_CREW_CONTROL, GUI_SYS_CONTROL, KEY_SPACE, MOUSE_VALID, PLAYER_SHIP_ID,
-        SYSBOX_LOCATION, SYSBOX_SYSTEM, SYSCTRL_BOXES, SYSCTRL_POSITION, SYS_SHIELDS, WEAPON_POWERED,
+        SYS_SHIELDS, SYSBOX_LOCATION, SYSBOX_SYSTEM, SYSCTRL_BOXES, SYSCTRL_POSITION, WEAPON_POWERED,
     };
     use crate::game::zones::Zone;
     use crate::input::pad::PadFrame;

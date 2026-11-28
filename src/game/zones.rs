@@ -621,7 +621,7 @@ impl Zones {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::fake::{score_keeper, set_tutorial_running, with_game, Game, WEAPON_SIZE};
+    use crate::game::fake::{Game, WEAPON_SIZE, score_keeper, set_tutorial_running, with_game};
     use std::mem::size_of;
 
     const PLAYER_AT: Point = Point { x: 100, y: 50 };

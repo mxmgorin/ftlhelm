@@ -17,7 +17,7 @@
 //! panel units around its centre and drawn `k` times its size, as the help is.
 
 use super::draw::*;
-use super::overlay::{band_text_top, draw_window, panel_scale, HELP_FONT, HELP_LINE, HELP_PAD, PANEL_MARGIN};
+use super::overlay::{HELP_FONT, HELP_LINE, HELP_PAD, PANEL_MARGIN, band_text_top, draw_window, panel_scale};
 use super::text;
 use crate::config::layout::Input;
 use crate::core::layer::Layer;
@@ -524,7 +524,7 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::config::layout::Layout;
-    use crate::game::fake::{calls, set_text_input, with_game, Call, Game};
+    use crate::game::fake::{Call, Game, calls, set_text_input, with_game};
     use crate::input::pad::PadFrame;
 
     /// Makes the hangar's ship name the field being edited, holding `name` with the caret at

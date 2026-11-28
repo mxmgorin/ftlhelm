@@ -12,12 +12,12 @@
 //! its centre and drawn `k` times its size: text under a scaled matrix, frames and glyphs on
 //! whole screen pixels at the same places.
 
-use super::brand::{draw_mark, draw_name, name_cols, MarkColors, NAME_ROWS};
+use super::brand::{MarkColors, NAME_ROWS, draw_mark, draw_name, name_cols};
 use super::draw::*;
-use super::overlay::{band_text_top, caps_middle, draw_window, panel_scale, HELP_FONT, HELP_LINE, HELP_PAD, TEXT_DY};
+use super::overlay::{HELP_FONT, HELP_LINE, HELP_PAD, TEXT_DY, band_text_top, caps_middle, draw_window, panel_scale};
 use super::text;
-use crate::config::layout::{key_name, Action, Binding, Builtin, Input, Slot, SlotMode, SIL_BUTTONS};
-use crate::config::settings::{option_name, Settings};
+use crate::config::layout::{Action, Binding, Builtin, Input, SIL_BUTTONS, Slot, SlotMode, key_name};
+use crate::config::settings::{Settings, option_name};
 use crate::core::layer::Layer;
 use crate::game::actions::toggle_pause;
 use crate::game::api::GlColor;
@@ -777,7 +777,7 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::config::layout::Layout;
-    use crate::game::fake::{calls, with_game, Call};
+    use crate::game::fake::{Call, calls, with_game};
     use crate::input::bindings::Source;
 
     fn layer(controls: &str) -> Layer {

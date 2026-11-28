@@ -414,7 +414,7 @@ mod tests {
     use super::*;
     use crate::config::layout::{Builtin, Input};
     use crate::game::api::Point;
-    use crate::game::fake::{calls, with_game, Call, Game, WEAPON_SIZE};
+    use crate::game::fake::{Call, Game, WEAPON_SIZE, calls, with_game};
     use crate::input::bindings::Source;
     use std::mem::size_of;
 

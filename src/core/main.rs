@@ -17,20 +17,20 @@
 //! - ResourceControl::GetImageId hands the game the iPad art of the sets switched on;
 //! - the PLT calls to snd_pcm_open and snd_pcm_recover restart a failed sound stream.
 
-use std::ffi::{c_char, c_int, c_void, CStr};
+use std::ffi::{CStr, c_char, c_int, c_void};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use super::crash::{self, Phase};
-use super::hook::{accept_buttons_only_pads, hook, mapped_executable, query_all_touch_devices, redirect_step_cap, Exe};
+use super::hook::{Exe, accept_buttons_only_pads, hook, mapped_executable, query_all_touch_devices, redirect_step_cap};
 use super::layer::with_layer;
 use super::util::{line_buffer_stdout, log, now_s, open_log_file};
 use crate::config::layout::DEFAULT_LAYOUT;
 use crate::config::settings::layout_path;
 use crate::game::actions::shift_held;
-use crate::game::api::{self, api, Api, FontData, GlColor, Point, Ptr, SYMBOLS};
+use crate::game::api::{self, Api, FontData, GlColor, Point, Ptr, SYMBOLS, api};
 use crate::game::mem::Obj;
-use crate::game::offsets::{build_by_id, install_layout, MOUSE_INVALID_POINTER, MOUSE_VALID_POINTER};
+use crate::game::offsets::{MOUSE_INVALID_POINTER, MOUSE_VALID_POINTER, build_by_id, install_layout};
 use crate::game::string::GameString;
 use crate::game::zones::record_button;
 use crate::game::{hotkey_screen, hud, ipad_art, sound, state};
@@ -314,11 +314,7 @@ extern "C" fn image_id_hook(resources: Ptr, name: *const Ptr) -> Ptr {
     // SAFETY: the game passes a constructed std::string, whose characters end with a NUL.
     let swap = ipad_art::swapped(unsafe { CStr::from_ptr(*name as *const c_char) });
     let texture = swap.map_or(std::ptr::null_mut(), |ipad| lookup(GameString::new(&ipad).as_ptr()));
-    if texture.is_null() {
-        lookup(name)
-    } else {
-        texture
-    }
+    if texture.is_null() { lookup(name) } else { texture }
 }
 
 extern "C" fn blit_frame_hook(fb: Ptr, w: f32, h: f32, smooth: bool) {

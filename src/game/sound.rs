@@ -12,12 +12,12 @@
 //! failure's full chain dump. ALSA is reached through dlsym: the library links only what
 //! box64 provides.
 
-use std::ffi::{c_char, c_int, c_void, CStr, CString};
+use std::ffi::{CStr, CString, c_char, c_int, c_void};
 use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use crate::core::hook::{redirect_slot, slot_target, Exe};
+use crate::core::hook::{Exe, redirect_slot, slot_target};
 use crate::core::util::{log, now_s};
 
 const RECOVER: &str = "snd_pcm_recover";

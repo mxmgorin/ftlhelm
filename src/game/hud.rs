@@ -19,7 +19,7 @@ use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use crate::core::layer::Layer;
 use crate::core::util::log;
-use crate::game::api::{api, GlColor, Ptr};
+use crate::game::api::{GlColor, Ptr, api};
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
 use crate::game::state;
@@ -144,11 +144,7 @@ struct Moved {
 impl Moved {
     /// The game's own value behind `current`: a value other than the last written is new.
     fn base(&self, current: i32) -> i32 {
-        if self.written == Some(current) {
-            self.base
-        } else {
-            current
-        }
+        if self.written == Some(current) { self.base } else { current }
     }
 
     /// The value to write for `shift` over `current`; None when it is already there.
@@ -289,7 +285,7 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::game::api::Point;
-    use crate::game::fake::{self, with_game, Call};
+    use crate::game::fake::{self, Call, with_game};
 
     /// The free columns around the Kestrel's HUD as the game lays it out.
     const KESTREL: Room = Room { top_row: 26, left_column: 70, hull: 117, buttons: 132, bottom_row: 358, boss: false };

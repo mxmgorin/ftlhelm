@@ -10,10 +10,10 @@ use crate::config::layout::{CONFIG_SECTION, DEFAULT_LAYOUT};
 use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
 use crate::input::pad::{FOCUS_REPEAT_S, RUMBLE_MAX};
-use crate::ui::overlay::{Notice, LAYOUT_NOTICE_S, LAYOUT_UPDATED_NOTICE};
+use crate::ui::overlay::{LAYOUT_NOTICE_S, LAYOUT_UPDATED_NOTICE, Notice};
 use crate::ui::shrink::{FILTER_DEFAULT, FILTER_MAX};
 use crate::ui::text::{TEXT_SCALE_AUTO, TEXT_SCALE_MAX};
-use crate::ui::wheel::{Backdrop, WheelPlace, BACKDROPS, WHEEL_PLACES};
+use crate::ui::wheel::{BACKDROPS, Backdrop, WHEEL_PLACES, WheelPlace};
 use crate::ui::zoom::{ZOOM_AUTO, ZOOM_MAX};
 
 const LAYOUT_ENV: &str = "FTLHELM_LAYOUT";

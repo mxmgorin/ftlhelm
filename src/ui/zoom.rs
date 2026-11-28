@@ -20,16 +20,16 @@
 //! level down to one whose view shows it whole.
 //! A frame shown smaller than it is drawn is area-averaged.
 
-use std::sync::atomic::{AtomicU32, Ordering};
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicU32, Ordering};
 
 use crate::core::layer::Layer;
 use crate::core::util::{clampf, log, now_s};
-use crate::game::api::{api, Rect};
+use crate::game::api::{Rect, api};
 use crate::game::offsets::{GAME_H, GAME_W};
 use crate::game::state;
 use crate::ui::shrink;
-use crate::ui::wheel::{wheel_area, WHEEL_SIZE};
+use crate::ui::wheel::{WHEEL_SIZE, wheel_area};
 
 /// The `zoom` setting that zooms one level in where the screen shrinks the frame.
 pub const ZOOM_AUTO: f32 = 0.0;
@@ -258,11 +258,7 @@ fn window_scene(screen: (f32, f32), rect: Rect, level: f32, span: Span, enlarge:
 
 /// The level the `zoom` setting `level` takes on a screen of `screen` pixels over `span`.
 fn resolve(level: f32, screen: (f32, f32), span: Span) -> f32 {
-    if level == ZOOM_AUTO {
-        auto_level(screen, span)
-    } else {
-        clampf(level, span_level(screen, span), ZOOM_MAX)
-    }
+    if level == ZOOM_AUTO { auto_level(screen, span) } else { clampf(level, span_level(screen, span), ZOOM_MAX) }
 }
 
 /// The level the `zoom` setting `level` takes on the current screen over `span`; ZOOM_MIN
@@ -274,11 +270,7 @@ pub fn resolved_level(level: f32, span: Span) -> f32 {
 /// The `zoom` setting a step up or down from `setting` among `levels`, from `shown`, the
 /// level it takes; a step below the lowest is auto.
 fn step_setting(levels: &[f32], setting: f32, shown: f32, up: bool) -> f32 {
-    if !up && setting != ZOOM_AUTO && same_level(shown, levels[0]) {
-        ZOOM_AUTO
-    } else {
-        step(levels, shown, up)
-    }
+    if !up && setting != ZOOM_AUTO && same_level(shown, levels[0]) { ZOOM_AUTO } else { step(levels, shown, up) }
 }
 
 /// The `zoom` setting after `setting` in the cycle, from `shown`, the level it takes: auto,
@@ -288,11 +280,7 @@ fn cycle_setting(levels: &[f32], setting: f32, shown: f32) -> f32 {
         return ZOOM_MIN;
     }
     let next = step(levels, shown, true);
-    if same_level(next, shown) {
-        ZOOM_AUTO
-    } else {
-        next
-    }
+    if same_level(next, shown) { ZOOM_AUTO } else { next }
 }
 
 /// The zoom plate's pips for the `zoom` setting on the current screen over `span`: one per
@@ -328,11 +316,7 @@ fn follow_axis(center: f32, size: f32, lo: f32, hi: f32, (from, to): (f32, f32))
 /// Moves `from` toward `to` over `dt` seconds; snaps when within `snap`.
 fn ease(from: f32, to: f32, dt: f32, snap: f32) -> f32 {
     let next = from + (to - from) * (1.0 - (-EASE_RATE * dt).exp());
-    if (to - next).abs() < snap {
-        to
-    } else {
-        next
-    }
+    if (to - next).abs() < snap { to } else { next }
 }
 
 /// Whether the screen is narrower than the frame, so a view that fills its height crops the
@@ -673,11 +657,7 @@ impl Layer {
     /// the cursor.
     fn zoom_focus(&self) -> [f32; 4] {
         let (x, y) = (self.cursor.x, self.cursor.y);
-        if self.wheel_at_cursor() {
-            wheel_area(x, y)
-        } else {
-            [x, y, x, y]
-        }
+        if self.wheel_at_cursor() { wheel_area(x, y) } else { [x, y, x, y] }
     }
 
     /// Eases the view toward the screen's level and a camera goal that keeps the focus in
@@ -697,11 +677,7 @@ impl Layer {
         let scene = if self.help.shown {
             Scene::Whole
         } else if state::ship_view() {
-            if peeking {
-                Scene::Span
-            } else {
-                Scene::Ship
-            }
+            if peeking { Scene::Span } else { Scene::Ship }
         } else if let Some(rect) = state::window_rect() {
             // An open wheel shows whole beside the window.
             let rect = if self.wheel_at_cursor() { hull(rect, focus) } else { rect };
