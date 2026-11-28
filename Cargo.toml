@@ -20,3 +20,10 @@ lto = true
 codegen-units = 1
 panic = "abort"
 strip = "debuginfo"
+
+[lints.rust]
+unsafe_op_in_unsafe_fn = "deny"
+
+[lints.clippy]
+undocumented_unsafe_blocks = "deny"
+unwrap_used = "deny"

@@ -781,9 +781,7 @@ mod tests {
     use crate::input::bindings::Source;
 
     fn layer(controls: &str) -> Layer {
-        let mut l = Layer::default();
-        l.layout = Layout::parse(&format!("[controls]\n{controls}")).0;
-        l
+        Layer { layout: Layout::parse(&format!("[controls]\n{controls}")).0, ..Layer::default() }
     }
 
     fn row(chips: &[Chip], cells: &[&str]) -> Row {
@@ -870,8 +868,8 @@ mod tests {
     #[test]
     fn the_help_pauses_the_ship_view_and_resumes_only_its_own_pause() {
         with_game(|g| {
-            let mut l = Layer::default();
-            l.layout = Layout::parse("[wheel:settings]\nkind = settings\ndown = help\n").0;
+            let wheels = Layout::parse("[wheel:settings]\nkind = settings\ndown = help\n").0;
+            let mut l = Layer { layout: wheels, ..Layer::default() };
             g.player_manager();
             let space = [Call::KeyDown(KEY_SPACE), Call::KeyUp(KEY_SPACE)];
             calls();

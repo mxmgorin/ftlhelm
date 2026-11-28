@@ -47,7 +47,7 @@ test:
 
 lint:
 	cargo fmt --check
-	cargo clippy --release -- -D warnings
+	cargo clippy --release --all-targets -- -D warnings
 
 clean:
 	cargo clean

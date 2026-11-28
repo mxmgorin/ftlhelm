@@ -1084,8 +1084,7 @@ mod tests {
 
     /// A layer with a row of zones and the cursor on the first, the left stick flicking.
     fn zone_row() -> Layer {
-        let mut l = Layer::default();
-        l.layout = Layout::parse("[controls]\nleft_analog = flick\n").0;
+        let mut l = Layer { layout: Layout::parse("[controls]\nleft_analog = flick\n").0, ..Layer::default() };
         let zone = |i| Zone { rect: Rect { x: 100 * i, y: 100, w: 40, h: 40 }, id: 0, kind: ZoneKind::Button };
         l.zones.list = (1..=6).map(zone).collect();
         (l.cursor.x, l.cursor.y) = (120.0, 120.0);

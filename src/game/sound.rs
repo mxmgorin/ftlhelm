@@ -60,6 +60,7 @@ struct Sound {
 // SAFETY: the pointers name the game's globals, alive for the process; only the playback
 // thread dereferences them.
 unsafe impl Send for Sound {}
+// SAFETY: as for Send.
 unsafe impl Sync for Sound {}
 
 static SOUND: OnceLock<Sound> = OnceLock::new();

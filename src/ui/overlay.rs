@@ -316,8 +316,7 @@ mod tests {
 
     #[test]
     fn a_timed_notice_closes_when_its_time_is_up_or_on_a_press() {
-        let mut l = Layer::default();
-        l.notice = Some(Notice::for_seconds(PAD_LOST_NOTICE, 1.0));
+        let mut l = Layer { notice: Some(Notice::for_seconds(PAD_LOST_NOTICE, 1.0)), ..Layer::default() };
         l.age_notice(2.0, false);
         assert!(l.notice.is_some(), "no time passes while it is not shown");
         l.cursor.synced = true;
