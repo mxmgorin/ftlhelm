@@ -122,8 +122,9 @@ macro_rules! game_api {
             pub unsafe fn from_addresses(addrs: &[usize]) -> Api {
                 let mut it = addrs.iter();
                 Api {
-                    $($field: std::mem::transmute_copy::<usize, $ty>(
-                        it.next().expect("one address per symbol, checked by the resolver")),)*
+                    // SAFETY: the caller passes each symbol's address, of the field's type.
+                    $($field: unsafe { std::mem::transmute_copy::<usize, $ty>(
+                        it.next().expect("one address per symbol, checked by the resolver")) },)*
                 }
             }
         }

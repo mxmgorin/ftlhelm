@@ -168,10 +168,10 @@ impl Exe {
                 let Some(name) = table_str(&names, le_u32(sym, ST_NAME) as usize) else {
                     continue;
                 };
-                if let Some(&w) = index.get(name) {
-                    if found[w] == 0 {
-                        found[w] = value;
-                    }
+                if let Some(&w) = index.get(name)
+                    && found[w] == 0
+                {
+                    found[w] = value;
                 }
             }
         }
@@ -343,8 +343,11 @@ fn fits_rel32(from: usize, to: usize) -> bool {
 unsafe fn put_code(at: usize, parts: &[&[u8]]) {
     let mut p = at as *mut u8;
     for part in parts {
-        std::ptr::copy_nonoverlapping(part.as_ptr(), p, part.len());
-        p = p.add(part.len());
+        // SAFETY: the caller keeps `at` writable for the parts' total length.
+        unsafe {
+            std::ptr::copy_nonoverlapping(part.as_ptr(), p, part.len());
+            p = p.add(part.len());
+        }
     }
 }
 
@@ -361,7 +364,8 @@ fn jmp_code(at: usize, to: usize, len: usize) -> Vec<u8> {
 /// # Safety
 /// `at` must be writable for JMP_LEN bytes, with `to` within rel32 reach.
 unsafe fn put_jmp(at: usize, to: usize) {
-    put_code(at, &[&jmp_code(at, to, JMP_LEN)]);
+    // SAFETY: the caller keeps `at` writable for JMP_LEN bytes.
+    unsafe { put_code(at, &[&jmp_code(at, to, JMP_LEN)]) };
 }
 
 /// The one offset in `code` where a `site_len` byte site passes `matches`; None with the
@@ -396,7 +400,8 @@ fn patch(name: &str, at: usize, bytes: &[u8]) -> bool {
 /// # Safety
 /// `at` must be writable for FAR_JMP_LEN bytes.
 unsafe fn put_far_jmp(at: usize, to: usize) {
-    put_code(at, &[&MOVABS_RAX, &(to as u64).to_le_bytes(), &JMP_RAX]);
+    // SAFETY: the caller keeps `at` writable for FAR_JMP_LEN bytes.
+    unsafe { put_code(at, &[&MOVABS_RAX, &(to as u64).to_le_bytes(), &JMP_RAX]) };
 }
 
 fn map_near_page(at: usize, flags: libc::c_int, prot: libc::c_int) -> Option<usize> {
@@ -754,12 +759,12 @@ mod tests {
         assert_eq!(build_id(Elf::new()), None);
     }
 
-    #[no_mangle]
+    #[unsafe(no_mangle)]
     extern "C" fn ftlhelm_test_marker_a() -> i32 {
         1
     }
 
-    #[no_mangle]
+    #[unsafe(no_mangle)]
     extern "C" fn ftlhelm_test_marker_b() -> i32 {
         2
     }

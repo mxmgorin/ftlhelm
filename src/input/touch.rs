@@ -391,11 +391,12 @@ impl Gestures {
     /// Marks a finger held past the long press at `now`; returns the acts due this frame:
     /// those waiting, up to a press after a move handed out with them.
     pub fn frame(&mut self, now: f64, limits: Limits) -> Vec<Act> {
-        if let Some(f) = self.finger.as_mut() {
-            if f.stage == Stage::Pending && now - f.since >= limits.long_press {
-                f.stage = Stage::Held;
-                self.due.push_back(Act::Hold);
-            }
+        if let Some(f) = self.finger.as_mut()
+            && f.stage == Stage::Pending
+            && now - f.since >= limits.long_press
+        {
+            f.stage = Stage::Held;
+            self.due.push_back(Act::Hold);
         }
         let mut out = Vec::new();
         let mut moved = false;

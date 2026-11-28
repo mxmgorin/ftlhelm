@@ -56,7 +56,8 @@ pub unsafe fn chars_text(chars: Ptr) -> String {
     if chars.is_null() {
         return String::new();
     }
-    CStr::from_ptr(chars as *const c_char).to_string_lossy().into_owned()
+    // SAFETY: the caller passes NUL-terminated characters.
+    unsafe { CStr::from_ptr(chars as *const c_char) }.to_string_lossy().into_owned()
 }
 
 #[cfg(test)]

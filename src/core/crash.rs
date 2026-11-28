@@ -96,7 +96,7 @@ static SETUP: OnceLock<Setup> = OnceLock::new();
 /// report nothing.
 static REPORTED: AtomicBool = AtomicBool::new(false);
 
-extern "C" {
+unsafe extern "C" {
     /// The library's ELF header, at its load address.
     static __ehdr_start: u8;
 }

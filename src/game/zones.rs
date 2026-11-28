@@ -577,16 +577,17 @@ impl Layer {
         let screen_open = state::open_tabbed().is_some() || modal_open;
         let map = state::star_map().filter(|m| m.flag(FOCUS_OPEN));
         let precision = self.bind.precision;
-        if let Some(player) = player {
-            if !screen_open && !zones.add_map_zones(map) {
-                if state::aiming() {
-                    zones.add_ship_rooms(gui, player, true);
-                } else if precision && !state::any_crew_selected() {
-                    zones.add_doors(player, state::player_origin(gui));
-                } else {
-                    zones.add_ship_rooms(gui, player, false);
-                    zones.add_armament_zones();
-                }
+        if let Some(player) = player
+            && !screen_open
+            && !zones.add_map_zones(map)
+        {
+            if state::aiming() {
+                zones.add_ship_rooms(gui, player, true);
+            } else if precision && !state::any_crew_selected() {
+                zones.add_doors(player, state::player_origin(gui));
+            } else {
+                zones.add_ship_rooms(gui, player, false);
+                zones.add_armament_zones();
             }
         }
         if screen_open {

@@ -480,7 +480,8 @@ extern "C" fn button_init(button: Ptr, _name: *const Ptr, hit: *const Rect, _ima
 /// # Safety
 /// `chars` must be NUL-terminated and `out` writable.
 unsafe fn new_string(out: *mut Ptr, chars: *const c_char) {
-    out.write(libc::strdup(chars) as Ptr);
+    // SAFETY: the caller passes NUL-terminated text and a writable place.
+    unsafe { out.write(libc::strdup(chars) as Ptr) };
     LIVE_STRINGS.fetch_add(1, Ordering::Relaxed);
 }
 

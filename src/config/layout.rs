@@ -233,12 +233,13 @@ fn key_code(name: &str) -> Option<i32> {
     if bytes.len() == 1 && (bytes[0].is_ascii_lowercase() || bytes[0].is_ascii_digit()) {
         return Some(bytes[0] as i32);
     }
-    if bytes.len() <= 3 && bytes.first() == Some(&b'f') && bytes.get(1).is_some_and(u8::is_ascii_digit) {
-        if let Ok(n) = name[1..].parse::<i32>() {
-            if (1..=KEY_F_COUNT).contains(&n) {
-                return Some(KEY_F1 + n - 1);
-            }
-        }
+    if bytes.len() <= 3
+        && bytes.first() == Some(&b'f')
+        && bytes.get(1).is_some_and(u8::is_ascii_digit)
+        && let Ok(n) = name[1..].parse::<i32>()
+        && (1..=KEY_F_COUNT).contains(&n)
+    {
+        return Some(KEY_F1 + n - 1);
     }
     KEY_NAMES.iter().find(|(n, _)| *n == name).map(|&(_, c)| c)
 }

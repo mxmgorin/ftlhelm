@@ -114,7 +114,8 @@ static POINTER_TOOLTIP: AtomicBool = AtomicBool::new(false);
 /// `slot` must hold an entry hook() returned for a function of type F.
 unsafe fn orig<F: Copy>(slot: &AtomicUsize) -> F {
     let addr = slot.load(Ordering::Relaxed);
-    std::mem::transmute_copy::<usize, F>(&addr)
+    // SAFETY: the caller names the type of the function whose entry the slot holds.
+    unsafe { std::mem::transmute_copy::<usize, F>(&addr) }
 }
 
 extern "C" fn onloop_hook(app: Ptr) {
@@ -618,7 +619,7 @@ pub extern "C" fn init() {
         open_log_file(Path::new(&path));
     }
     log!("ftlhelm {VERSION} ({REV})");
-    let missing: Vec<_> = SYMBOLS.iter().zip(addrs).filter(|(_, &a)| a == 0).map(|(n, _)| *n).collect();
+    let missing: Vec<_> = SYMBOLS.iter().zip(addrs).filter(|&(_, &a)| a == 0).map(|(n, _)| *n).collect();
     if !missing.is_empty() {
         for name in missing {
             log!("symbol missing: {name}");

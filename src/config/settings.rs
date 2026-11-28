@@ -569,7 +569,7 @@ fn set_config(text: &str, values: &[(&str, String)]) -> String {
     if section_end > 0 && !lines[section_end - 1].ends_with('\n') {
         lines[section_end - 1].push('\n');
     }
-    let missing = values.iter().zip(&found).filter(|(_, &f)| !f).map(|((key, value), _)| format!("{key} = {value}\n"));
+    let missing = values.iter().zip(&found).filter(|&(_, &f)| !f).map(|((key, value), _)| format!("{key} = {value}\n"));
     let tail = lines.split_off(section_end);
     lines.extend(missing);
     lines.extend(tail);

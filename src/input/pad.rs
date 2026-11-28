@@ -859,11 +859,11 @@ impl Layer {
                 self.pad.aim_paused = false;
             }
             if now_aiming && !self.pad.prev_aiming {
-                if let (Some(gui), Some(enemy)) = (state::gui(), state::enemy_ship()) {
-                    if let Some((ex, ey)) = ship_center(enemy, state::enemy_origin(gui)) {
-                        (self.cursor.x, self.cursor.y) = (ex, ey);
-                        self.send_cursor();
-                    }
+                if let (Some(gui), Some(enemy)) = (state::gui(), state::enemy_ship())
+                    && let Some((ex, ey)) = ship_center(enemy, state::enemy_origin(gui))
+                {
+                    (self.cursor.x, self.cursor.y) = (ex, ey);
+                    self.send_cursor();
                 }
                 if self.cfg.autopauses(AUTOPAUSE_AIM) && !state::game_paused() {
                     toggle_pause();

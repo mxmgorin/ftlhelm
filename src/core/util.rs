@@ -130,7 +130,7 @@ pub fn open_log_file(path: &Path) {
     }
 }
 
-extern "C" {
+unsafe extern "C" {
     static mut stdout: *mut libc::FILE;
 }
 

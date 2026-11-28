@@ -390,11 +390,11 @@ impl Layer {
     /// while they are down resolves in that state.
     pub fn settle_pages(&mut self) {
         for input in Input::ALL {
-            if let Some((b, _)) = self.bind.pending[input as usize] {
-                if matches!(b.hold, Action::State(_)) {
-                    self.bind.pending[input as usize] = None;
-                    self.start_hold(b.hold, input);
-                }
+            if let Some((b, _)) = self.bind.pending[input as usize]
+                && matches!(b.hold, Action::State(_))
+            {
+                self.bind.pending[input as usize] = None;
+                self.start_hold(b.hold, input);
             }
         }
     }

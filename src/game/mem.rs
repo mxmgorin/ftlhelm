@@ -26,14 +26,17 @@ impl Obj {
     /// Wraps the game object at a resolved symbol address.
     /// # Safety: as for `from_ptr`.
     pub unsafe fn from_addr(addr: usize) -> Option<Obj> {
-        Obj::from_ptr(addr as *const c_void)
+        // SAFETY: the caller's guarantee for `from_ptr`.
+        unsafe { Obj::from_ptr(addr as *const c_void) }
     }
 
     /// Entry `index` of a game table of `size`-byte entries; None for a negative index.
     /// # Safety
     /// A non-negative `index` must lie within the table at `base`.
     pub unsafe fn table_entry(base: usize, index: i32, size: usize) -> Option<Obj> {
-        Obj::from_addr(base + usize::try_from(index).ok()? * size)
+        let at = base + usize::try_from(index).ok()? * size;
+        // SAFETY: the caller keeps a non-negative index within the table.
+        unsafe { Obj::from_addr(at) }
     }
 
     pub fn ptr(self) -> Ptr {

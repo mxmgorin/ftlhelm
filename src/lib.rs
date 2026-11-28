@@ -31,5 +31,5 @@ mod ui;
 /// Runs at load, before the game's main.
 #[cfg(not(test))]
 #[used]
-#[link_section = ".init_array"]
+#[unsafe(link_section = ".init_array")]
 static INIT: extern "C" fn() = core::main::init;

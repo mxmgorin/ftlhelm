@@ -243,13 +243,13 @@ impl Layer {
         let Some(from) = self.zone_under_cursor().filter(|&i| self.zones.list[i].kind == ZoneKind::Armament) else {
             return false;
         };
-        if dy == 0.0 {
-            if let Some(to) = self.zones.armament_beside(from, dx.signum() as i32) {
-                (self.cursor.x, self.cursor.y) = self.zones.list[to].rect.center();
-                self.send_cursor();
-                self.mark_focus();
-                self.buzz();
-            }
+        if dy == 0.0
+            && let Some(to) = self.zones.armament_beside(from, dx.signum() as i32)
+        {
+            (self.cursor.x, self.cursor.y) = self.zones.list[to].rect.center();
+            self.send_cursor();
+            self.mark_focus();
+            self.buzz();
         }
         true
     }
@@ -335,14 +335,14 @@ impl Layer {
         let screen = first_screen();
         let f = &mut self.focus;
         let mut opened = screen != f.prev;
-        if screen == FirstScreen::Choice {
-            if let Some(choice) = state::open_choice() {
-                let text = choice.get::<usize>(CHOICE_TEXT);
-                let open_time = choice.f32(CHOICE_OPEN_TIME);
-                opened |= text != f.prev_text || open_time < f.prev_open_time;
-                f.prev_text = text;
-                f.prev_open_time = open_time;
-            }
+        if screen == FirstScreen::Choice
+            && let Some(choice) = state::open_choice()
+        {
+            let text = choice.get::<usize>(CHOICE_TEXT);
+            let open_time = choice.f32(CHOICE_OPEN_TIME);
+            opened |= text != f.prev_text || open_time < f.prev_open_time;
+            f.prev_text = text;
+            f.prev_open_time = open_time;
         }
         f.prev = screen;
         if opened {
