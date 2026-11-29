@@ -19,7 +19,6 @@ use crate::config::settings::{
     AUTOPAUSE_AIM, AUTOPAUSE_ALL, AUTOPAUSE_WHEEL, Backdrop, FRAME_FILTER_KEY, HUD_SHIFT_KEY, SWAP_BUTTONS_KEY,
     TEXT_SCALE_AUTO, TOUCH_KEY, Tuning, WheelPlace, ZOOM_AUTO, ZOOM_MIN, option_name,
 };
-use crate::core::util::{clampf, log};
 use crate::game::actions::{self, MouseButton, tap_key, toggle_pause};
 use crate::game::api::{GlColor, Ptr, api};
 use crate::game::mem::Obj;
@@ -27,6 +26,7 @@ use crate::game::offsets::*;
 use crate::game::state;
 use crate::input::bindings::Source;
 use crate::input::touch;
+use crate::sys::util::{clampf, log};
 
 /// CrewAnimation::RenderIcon draws the face small, centred on the origin.
 const CREW_ICON_SCALE: f32 = 2.0;

@@ -24,11 +24,6 @@ use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 use super::layer::with_layer;
 use crate::config::layout::DEFAULT_LAYOUT;
 use crate::config::settings::layout_path;
-use crate::core::crash::{self, Phase};
-use crate::core::hook::{
-    Exe, accept_buttons_only_pads, hook, mapped_executable, query_all_touch_devices, redirect_step_cap,
-};
-use crate::core::util::{line_buffer_stdout, log, now_s, open_log_file};
 use crate::game::actions::shift_held;
 use crate::game::api::{self, Api, FontData, GlColor, Point, Ptr, SYMBOLS, api};
 use crate::game::mem::Obj;
@@ -37,6 +32,11 @@ use crate::game::string::GameString;
 use crate::game::zones::record_button;
 use crate::game::{hotkey_screen, hud, ipad_art, sound, state};
 use crate::input::touch::{self, TouchPhase};
+use crate::sys::crash::{self, Phase};
+use crate::sys::hook::{
+    Exe, accept_buttons_only_pads, hook, mapped_executable, query_all_touch_devices, redirect_step_cap,
+};
+use crate::sys::util::{line_buffer_stdout, log, now_s, open_log_file};
 use crate::ui::{badge, shrink, text, zoom};
 
 const DEBUG_ENV: &str = "FTLHELM_DEBUG";

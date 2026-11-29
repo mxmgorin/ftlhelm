@@ -8,7 +8,7 @@ use super::mem::Obj;
 use super::offsets::*;
 use super::state;
 use crate::app::layer::Layer;
-use crate::core::util::log;
+use crate::sys::util::log;
 use crate::ui::text;
 
 const DOOR_HALF: i32 = 10;

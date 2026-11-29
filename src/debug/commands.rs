@@ -6,7 +6,6 @@ use std::os::unix::fs::OpenOptionsExt;
 
 use crate::app::layer::Layer;
 use crate::config::layout::{Input, Slot, SlotMode};
-use crate::core::util::log;
 use crate::game::actions::{MouseButton, key_down, key_up, shift_count};
 use crate::game::api::api;
 use crate::game::offsets::*;
@@ -14,6 +13,7 @@ use crate::game::state;
 use crate::game::zones::{ZoneKind, hud_boxes};
 use crate::input::bindings::Source;
 use crate::input::touch::TouchPhase;
+use crate::sys::util::log;
 use crate::ui::draw::{WHEEL_FONT, text_width};
 
 const CMD_ENV: &str = "FTLHELM_CMD";

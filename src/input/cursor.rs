@@ -2,7 +2,6 @@
 //! between zones, and the first item a screen opens on.
 
 use crate::app::layer::Layer;
-use crate::core::util::{clampf, log, now_s};
 use crate::game::actions::mouse_move;
 use crate::game::api::{Point, Rect};
 use crate::game::mem::Obj;
@@ -10,6 +9,7 @@ use crate::game::offsets::*;
 use crate::game::state;
 use crate::game::volume;
 use crate::game::zones::{Zone, ZoneKind};
+use crate::sys::util::{clampf, log, now_s};
 use crate::ui::zoom::Span;
 
 /// Frames a newly opened screen gets to show its items before the focus gives up; a

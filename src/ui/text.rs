@@ -16,12 +16,12 @@ use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
 use crate::app::layer::Layer;
 use crate::config::settings::{TEXT_SCALE_AUTO, TEXT_SCALE_MAX};
-use crate::core::util::{clampf, log};
 use crate::game::api::{FontData, Point, Rect, api};
 use crate::game::mem::Obj;
 use crate::game::offsets::{
     BODY_FONTS, CHOICE_FRAME, FRAME_RECT, GAME_H, TOOLTIP_BOTTOM, TOOLTIP_PAD_H, TOOLTIP_TITLE_PAD_H, layout,
 };
+use crate::sys::util::{clampf, log};
 use crate::ui::zoom::Span;
 
 /// Auto scale: the share of the game's text size kept on a shrunk screen.

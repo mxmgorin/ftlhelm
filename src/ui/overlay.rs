@@ -5,10 +5,10 @@
 use super::draw::*;
 use super::text;
 use crate::app::layer::Layer;
-use crate::core::util::{clampf, now_s};
 use crate::game::offsets::*;
 use crate::game::state;
 use crate::game::zones::ZoneKind;
+use crate::sys::util::{clampf, now_s};
 
 pub const HELP_FONT: i32 = WHEEL_FONT;
 pub const HELP_LINE: f32 = 30.0;

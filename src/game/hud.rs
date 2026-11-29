@@ -18,11 +18,11 @@
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
 use crate::app::layer::Layer;
-use crate::core::util::log;
 use crate::game::api::{GlColor, Ptr, api};
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
 use crate::game::state;
+use crate::sys::util::log;
 use crate::ui::draw::set_color;
 use crate::ui::zoom::{self, Span};
 

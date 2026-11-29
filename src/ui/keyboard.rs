@@ -21,11 +21,11 @@ use super::overlay::{HELP_FONT, HELP_LINE, HELP_PAD, PANEL_MARGIN, band_text_top
 use super::text;
 use crate::app::layer::Layer;
 use crate::config::layout::Input;
-use crate::core::util::log;
 use crate::game::actions::{text_event, type_char};
 use crate::game::api::GlColor;
 use crate::game::offsets::*;
 use crate::game::state::{self, TextField};
+use crate::sys::util::log;
 
 /// The keys' columns; every row spans them all.
 const COLS: usize = 10;

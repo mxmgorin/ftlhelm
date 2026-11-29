@@ -16,10 +16,10 @@ use super::draw::*;
 use super::zoom::View;
 use crate::app::layer::Layer;
 use crate::config::layout::truncate_label;
-use crate::core::util::clampf;
 use crate::game::api::{GlColor, Ptr};
 use crate::game::offsets::*;
 use crate::game::state;
+use crate::sys::util::clampf;
 
 /// Where CommandGui centres its pause banners, in frame pixels: mid-frame, above the weapons.
 const PAUSE_CENTER: (f32, f32) = (GAME_W as f32 / 2.0, 558.0);

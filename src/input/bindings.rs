@@ -4,12 +4,12 @@
 use crate::app::layer::Layer;
 use crate::config::layout::{Action, Binding, Builtin, INPUT_COUNT, Input, Layout, MAX_STATES, Slot, SlotMode, State};
 use crate::config::settings::{AUTOPAUSE_KEY, tunable};
-use crate::core::util::{log, now_s};
 use crate::game::actions::{self, MouseButton, key_down, key_up, set_shift, tap_key, toggle_pause};
 use crate::game::api::api;
 use crate::game::offsets::*;
 use crate::game::state;
 use crate::game::zones::ZoneKind;
+use crate::sys::util::{log, now_s};
 
 /// A cancel press this soon after one that backed out or was held back leaves the pause alone.
 const MASH_GUARD_S: f64 = 0.4;

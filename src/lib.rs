@@ -6,7 +6,7 @@
 //! symbol table, hooks the game loop, and drives the game through its own mouse and key
 //! handlers. The game binary on disk is never changed.
 //!
-//! Modules: `app` holds the layer, places hooks and runs the per-frame entry; `core`
+//! Modules: `app` holds the layer, places hooks and runs the per-frame entry; `sys`
 //! resolves symbols, patches code and reports crashes; `config` reads the layout and its
 //! settings; `game` reads and drives the game's objects; `input`
 //! reads the pad, resolves bindings and moves the cursor; `ui` draws over the game;
@@ -24,10 +24,10 @@
 
 mod app;
 mod config;
-mod core;
 mod debug;
 mod game;
 mod input;
+mod sys;
 mod ui;
 
 /// Runs at load, before the game's main.

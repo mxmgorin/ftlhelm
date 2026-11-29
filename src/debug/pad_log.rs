@@ -7,11 +7,11 @@
 //! stops polling once every button and direction has logged.
 
 use crate::app::layer::Layer;
-use crate::core::util::log;
 use crate::game::api::api;
 use crate::input::evdev::EventNode;
 use crate::input::pad::{PadFrame, STICK_KEY_ON};
 use crate::input::sdl_sticks::TRIGGER_REST;
+use crate::sys::util::log;
 
 /// The sticks traced: both sticks, then the triggers as one more.
 const STICKS_TRACED: usize = 3;

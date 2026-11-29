@@ -4,7 +4,6 @@
 use crate::app::layer::Layer;
 use crate::config::layout::{INPUT_COUNT, Input, SIL_BUTTONS, SLOT_COUNT, Slot, SlotMode};
 use crate::config::settings::{AUTOPAUSE_AIM, FLICK_OFF, FOCUS_REPEAT_S, RUMBLE_STRENGTH, SWAP_AB, SWAP_XY};
-use crate::core::util::{log, nul_terminated};
 use crate::debug::pad_log::PadTrace;
 use crate::game::actions::{mouse_move, toggle_pause};
 use crate::game::api::api;
@@ -18,6 +17,7 @@ use crate::game::zones::ship_center;
 use crate::input::evdev::EventNode;
 use crate::input::sdl_map::{self, AXES, AXIS_LABELS, MappedAxis, Resolved, SdlMap};
 use crate::input::sdl_sticks::{Kept, SdlSticks};
+use crate::sys::util::{log, nul_terminated};
 use crate::ui::overlay::{Notice, PAD_LOST_NOTICE};
 
 /// PortMaster's per-device SDL mapping.
@@ -882,12 +882,12 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::config::layout::Layout;
-    use crate::core::util::now_s;
     use crate::game::api::Rect;
     use crate::game::fake::{Call, FakePad, calls, set_pad, set_pads, with_game};
     use crate::game::offsets::{KEY_SPACE, MOUSE_AIMING, layout};
     use crate::game::zones::{Zone, ZoneKind};
     use crate::input::bindings::Source;
+    use crate::sys::util::now_s;
 
     const DT: f32 = 1.0 / 60.0;
 

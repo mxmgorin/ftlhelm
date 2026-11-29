@@ -23,11 +23,11 @@
 use std::collections::VecDeque;
 
 use crate::app::layer::Layer;
-use crate::core::util::{log, now_s};
 use crate::game::actions::{MouseButton, toggle_pause};
 use crate::game::api::{Rect, api};
 use crate::game::state;
 use crate::game::zones::{HudBox, ZoneKind, hud_boxes};
+use crate::sys::util::{log, now_s};
 use crate::ui::draw::{RING_LIT_COLOR, RING_READY_COLOR, RING_SEGMENTS, draw_ring_timer};
 
 /// Events kept for the next frame; past this many, further moves are dropped.

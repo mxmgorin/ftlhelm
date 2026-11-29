@@ -109,12 +109,12 @@ pub fn log_line_unlocked(args: std::fmt::Arguments) {
 }
 
 macro_rules! log {
-    ($($arg:tt)*) => { $crate::core::util::log_line(format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::sys::util::log_line(format_args!($($arg)*)) };
 }
 pub(crate) use log;
 
 macro_rules! log_unlocked {
-    ($($arg:tt)*) => { $crate::core::util::log_line_unlocked(format_args!($($arg)*)) };
+    ($($arg:tt)*) => { $crate::sys::util::log_line_unlocked(format_args!($($arg)*)) };
 }
 pub(crate) use log_unlocked;
 

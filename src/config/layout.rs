@@ -3,8 +3,8 @@
 
 use crate::app::layer::Layer;
 use crate::config::settings::{Settings, tunable};
-use crate::core::util::log;
 use crate::game::offsets::{KEY_ENTER, KEY_ESCAPE, KEY_F_COUNT, KEY_F1, KEY_LSHIFT, KEY_SPACE};
+use crate::sys::util::log;
 
 /// The shipped layout: every binding, wheel and setting at its default.
 pub const DEFAULT_LAYOUT: &str = include_str!("../../config/ftlhelm.ini");

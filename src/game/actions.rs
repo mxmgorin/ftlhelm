@@ -11,7 +11,7 @@ use super::offsets::*;
 use super::state;
 use super::zones::{ZoneKind, ship_center};
 use crate::app::layer::Layer;
-use crate::core::util::log;
+use crate::sys::util::log;
 
 const SPEED_LEVEL_NORMAL: i32 = 0;
 const STEP_CAP_FAST: f32 = 2.0;
@@ -628,10 +628,10 @@ pub fn tab_step(dir: i32) {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::core::util::now_s;
     use crate::game::api::{Point, Rect};
     use crate::game::fake::{Call, Game, WEAPON_SIZE, calls, with_game};
     use crate::game::zones::Zone;
+    use crate::sys::util::now_s;
     use std::mem::size_of;
 
     const ORIGIN: Point = Point { x: 100, y: 50 };

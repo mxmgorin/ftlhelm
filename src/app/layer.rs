@@ -4,7 +4,6 @@ use std::sync::{Mutex, TryLockError};
 
 use crate::config::layout::Layout;
 use crate::config::settings::{FileWatch, Settings};
-use crate::core::util::FrameClock;
 use crate::debug::commands::Commands;
 use crate::debug::fps::FpsLog;
 use crate::game::actions::Actions;
@@ -15,6 +14,7 @@ use crate::input::bindings::Bindings;
 use crate::input::cursor::{Cursor, FirstFocus};
 use crate::input::pad::PadState;
 use crate::input::touch::Touch;
+use crate::sys::util::FrameClock;
 use crate::ui::badge::{BadgeLine, BannerArt};
 use crate::ui::draw::{Images, WHEEL_FONT};
 use crate::ui::help::Help;

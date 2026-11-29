@@ -7,7 +7,7 @@
 use std::fs::File;
 use std::os::fd::AsRawFd;
 
-use crate::core::util::nul_terminated;
+use crate::sys::util::nul_terminated;
 
 /// The event nodes SIL scans.
 const EVENT_NODES: i32 = 32;

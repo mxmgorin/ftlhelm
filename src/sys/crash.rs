@@ -336,7 +336,7 @@ mod tests {
 
     #[test]
     fn a_stack_overflow_is_reported_and_still_kills() {
-        let out = child("core::crash::tests::overflow_child", OVERFLOW_ENV);
+        let out = child("sys::crash::tests::overflow_child", OVERFLOW_ENV);
         let log = String::from_utf8_lossy(&out.stderr);
         assert!(log.contains("crash: SIGSEGV at "), "{log}");
         assert!(out.status.signal().is_some(), "{log}");
@@ -344,7 +344,7 @@ mod tests {
 
     #[test]
     fn a_fault_is_reported_and_still_kills() {
-        let out = child("core::crash::tests::crash_child", CHILD_ENV);
+        let out = child("sys::crash::tests::crash_child", CHILD_ENV);
         let log = String::from_utf8_lossy(&out.stderr);
         for line in [
             &format!("crash: SIGSEGV at {FAULT_ADDR:#x}, code "),
@@ -359,7 +359,7 @@ mod tests {
 
     #[test]
     fn a_fault_reaches_the_previous_handler_after_the_report() {
-        let out = child("core::crash::tests::previous_fault_child", PREVIOUS_FAULT_ENV);
+        let out = child("sys::crash::tests::previous_fault_child", PREVIOUS_FAULT_ENV);
         let log = String::from_utf8_lossy(&out.stderr);
         assert!(log.contains("crash: SIGSEGV at "), "{log}");
         assert!(log.contains("previous handler ran"), "{log}");
@@ -368,7 +368,7 @@ mod tests {
 
     #[test]
     fn a_raised_signal_reaches_the_previous_handler_after_the_report() {
-        let out = child("core::crash::tests::previous_raise_child", PREVIOUS_RAISE_ENV);
+        let out = child("sys::crash::tests::previous_raise_child", PREVIOUS_RAISE_ENV);
         let log = String::from_utf8_lossy(&out.stderr);
         assert!(log.contains("crash: SIGSEGV raised"), "{log}");
         assert!(log.contains("previous handler ran"), "{log}");
@@ -377,7 +377,7 @@ mod tests {
 
     #[test]
     fn a_one_shot_previous_handler_runs_once_then_the_fault_kills() {
-        let out = child("core::crash::tests::one_shot_child", ONE_SHOT_ENV);
+        let out = child("sys::crash::tests::one_shot_child", ONE_SHOT_ENV);
         let log = String::from_utf8_lossy(&out.stderr);
         assert_eq!(log.matches("previous handler ran").count(), 1, "{log}");
         assert_eq!(out.status.signal(), Some(libc::SIGSEGV), "{log}");

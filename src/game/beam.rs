@@ -22,8 +22,8 @@ use super::mem::Obj;
 use super::offsets::*;
 use super::state;
 use crate::app::layer::Layer;
-use crate::core::util::now_s;
 use crate::game::actions::MouseButton;
+use crate::sys::util::now_s;
 
 /// A full turn of the beam in this many steps.
 const TURN_STEPS: i32 = 24;

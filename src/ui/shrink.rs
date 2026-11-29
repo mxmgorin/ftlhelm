@@ -27,8 +27,8 @@ use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use crate::config::settings::FILTER_DEFAULT;
-use crate::core::util::log;
 use crate::game::api::api;
+use crate::sys::util::log;
 
 /// The key the engine's generator gives a primitive it cannot draw.
 const INVALID_KEY: c_uint = !0;

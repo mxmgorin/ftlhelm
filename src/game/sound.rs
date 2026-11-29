@@ -17,8 +17,8 @@ use std::ptr::null_mut;
 use std::sync::atomic::{AtomicBool, AtomicUsize, Ordering};
 use std::sync::{Mutex, OnceLock};
 
-use crate::core::hook::{Exe, redirect_slot, slot_target};
-use crate::core::util::{log, now_s};
+use crate::sys::hook::{Exe, redirect_slot, slot_target};
+use crate::sys::util::{log, now_s};
 
 const RECOVER: &str = "snd_pcm_recover";
 const OPEN: &str = "snd_pcm_open";

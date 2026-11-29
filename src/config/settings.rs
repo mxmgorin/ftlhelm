@@ -8,7 +8,7 @@ use std::time::SystemTime;
 
 use crate::app::layer::Layer;
 use crate::config::layout::{CONFIG_SECTION, DEFAULT_LAYOUT};
-use crate::core::util::{clampf, log};
+use crate::sys::util::{clampf, log};
 use crate::ui::overlay::{LAYOUT_NOTICE_S, LAYOUT_UPDATED_NOTICE, Notice};
 
 const LAYOUT_ENV: &str = "FTLHELM_LAYOUT";
