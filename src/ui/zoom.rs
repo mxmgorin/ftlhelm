@@ -23,6 +23,7 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use crate::config::settings::{ZOOM_AUTO, ZOOM_MAX, ZOOM_MIN};
 use crate::core::layer::Layer;
 use crate::core::util::{clampf, log, now_s};
 use crate::game::api::{Rect, api};
@@ -31,10 +32,6 @@ use crate::game::state;
 use crate::ui::shrink;
 use crate::ui::wheel::{WHEEL_SIZE, wheel_area};
 
-/// The `zoom` setting that zooms one level in where the screen shrinks the frame.
-pub const ZOOM_AUTO: f32 = 0.0;
-pub const ZOOM_MIN: f32 = 1.0;
-pub const ZOOM_MAX: f32 = 3.0;
 /// Pixel-exact levels show a frame pixel on a multiple of this many screen pixels.
 const EXACT_STEP: f32 = 0.5;
 /// Levels within this ratio of each other count as one.

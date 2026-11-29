@@ -2,7 +2,7 @@
 //! inputs, flicks, and the per-frame dispatch.
 
 use crate::config::layout::{INPUT_COUNT, Input, SIL_BUTTONS, SLOT_COUNT, Slot, SlotMode};
-use crate::config::settings::{AUTOPAUSE_AIM, FLICK_OFF, SWAP_AB, SWAP_XY};
+use crate::config::settings::{AUTOPAUSE_AIM, FLICK_OFF, FOCUS_REPEAT_S, RUMBLE_STRENGTH, SWAP_AB, SWAP_XY};
 use crate::core::layer::Layer;
 use crate::core::util::{log, nul_terminated};
 use crate::debug::pad_log::PadTrace;
@@ -40,9 +40,6 @@ const LOGGED_BUTTONS: [Input; SIL_BUTTONS] = [
     Input::Select,
     Input::Home,
 ];
-/// The engine's pulse strength at `rumble` 1; `rumble` reaches the engine's full strength.
-pub const RUMBLE_STRENGTH: f32 = 0.4;
-pub const RUMBLE_MAX: f32 = 1.0 / RUMBLE_STRENGTH;
 /// A bump rumbles this many times as long as a buzz.
 const BUMP_TIMES: f32 = 3.0;
 pub(crate) const STICK_KEY_ON: f32 = 0.5;
@@ -56,7 +53,6 @@ const DPAD_DIRS: [(f32, f32); 4] = [(-1.0, 0.0), (0.0, -1.0), (1.0, 0.0), (0.0, 
 /// A held direction steps the focus again after FOCUS_REPEAT_DELAY_S, then at the interval
 /// of the `focus_repeat` level, slowest first.
 const FOCUS_REPEAT_DELAY_S: f64 = 0.35;
-pub const FOCUS_REPEAT_S: [f64; 3] = [0.3, 0.2, 0.12];
 /// The triggers in an open wheel, with the step each takes as D-pad down and up do.
 const WHEEL_TRIGGERS: [(Input, i32); 2] = [(Input::L2, -1), (Input::R2, 1)];
 const FACE_BUTTONS: [Input; 4] = [Input::FaceDown, Input::FaceRight, Input::FaceLeft, Input::FaceUp];

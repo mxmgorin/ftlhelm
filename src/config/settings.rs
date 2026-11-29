@@ -9,12 +9,7 @@ use std::time::SystemTime;
 use crate::config::layout::{CONFIG_SECTION, DEFAULT_LAYOUT};
 use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
-use crate::input::pad::{FOCUS_REPEAT_S, RUMBLE_MAX};
 use crate::ui::overlay::{LAYOUT_NOTICE_S, LAYOUT_UPDATED_NOTICE, Notice};
-use crate::ui::shrink::{FILTER_DEFAULT, FILTER_MAX};
-use crate::ui::text::{TEXT_SCALE_AUTO, TEXT_SCALE_MAX};
-use crate::ui::wheel::{BACKDROPS, Backdrop, WHEEL_PLACES, WheelPlace};
-use crate::ui::zoom::{ZOOM_AUTO, ZOOM_MAX};
 
 const LAYOUT_ENV: &str = "FTLHELM_LAYOUT";
 /// Keys named outside the options table.
@@ -107,6 +102,63 @@ const POINTER_SIZE: f32 = 1.0;
 const POINTER_SIZE_MIN: f32 = 0.5;
 const POINTER_SIZE_MAX: f32 = 2.0;
 const POINTER_SIZE_STEP: f32 = 0.25;
+
+/// The `zoom` setting that zooms one level in where the screen shrinks the frame.
+pub const ZOOM_AUTO: f32 = 0.0;
+pub const ZOOM_MIN: f32 = 1.0;
+pub const ZOOM_MAX: f32 = 3.0;
+/// The `text_scale` value that leaves the scale to the screen.
+pub const TEXT_SCALE_AUTO: f32 = 0.0;
+pub const TEXT_SCALE_MAX: f32 = 2.0;
+/// The `frame_filter` setting's default and highest level.
+pub const FILTER_DEFAULT: i32 = 3;
+pub const FILTER_MAX: i32 = 5;
+/// The engine's pulse strength at `rumble` 1; `rumble` reaches the engine's full strength.
+pub const RUMBLE_STRENGTH: f32 = 0.4;
+pub const RUMBLE_MAX: f32 = 1.0 / RUMBLE_STRENGTH;
+/// Seconds between the focus steps of a held direction at each `focus_repeat` level, slowest first.
+pub const FOCUS_REPEAT_S: [f64; 3] = [0.3, 0.2, 0.12];
+
+/// What lies under a wheel's plates.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum Backdrop {
+    /// An octagon in the game's window frame, filled as its event window.
+    #[default]
+    Octagon,
+    /// The octagon filled as the game's dark boxes.
+    OctagonDark,
+    /// A circle in the window frame, filled as the event window.
+    Circle,
+    /// The circle filled as the game's dark boxes.
+    CircleDark,
+    /// The whole frame dimmed.
+    Dim,
+    /// A dark disc, half see-through.
+    Disc,
+}
+
+/// Backdrops by their names in the config.
+const BACKDROPS: [(&str, Backdrop); 6] = [
+    ("octagon", Backdrop::Octagon),
+    ("octagon_dark", Backdrop::OctagonDark),
+    ("circle", Backdrop::Circle),
+    ("circle_dark", Backdrop::CircleDark),
+    ("dim", Backdrop::Dim),
+    ("disc", Backdrop::Disc),
+];
+
+/// Where a wheel opens.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum WheelPlace {
+    /// In the middle of the frame part the screen shows.
+    #[default]
+    Center,
+    /// Around the cursor.
+    Cursor,
+}
+
+/// Wheel places by their names in the config.
+const WHEEL_PLACES: [(&str, WheelPlace); 2] = [("center", WheelPlace::Center), ("cursor", WheelPlace::Cursor)];
 /// How `set` moves a number: in `step`s within `range`, else within the setting's own range;
 /// a step up lowers a `falling` number.
 struct Stepping {

@@ -26,6 +26,7 @@ use std::ffi::{CStr, c_char, c_int, c_uint};
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
+use crate::config::settings::FILTER_DEFAULT;
 use crate::core::util::log;
 use crate::game::api::api;
 
@@ -41,8 +42,6 @@ const TABLE_GROWS: c_int = 0;
 /// Filter levels: below FILTER_SOFT the game's own filter, at it the plain area average, and
 /// each level above adds SHARPEN_STEP of unsharp mask.
 pub const FILTER_SOFT: i32 = 1;
-pub const FILTER_DEFAULT: i32 = 3;
-pub const FILTER_MAX: i32 = 5;
 const SHARPEN_STEP: f32 = 0.25;
 /// The engine allocator's default alignment and no flags.
 const ALLOC_DEFAULT_ALIGN: c_int = 0;
@@ -249,6 +248,7 @@ pub fn blit(frame_w: f32, frame_h: f32, span: (f32, f32), blit: impl FnOnce()) {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::settings::FILTER_MAX;
 
     #[test]
     fn only_a_shrunk_blit_gets_the_filter_key() {

@@ -298,10 +298,10 @@ impl Layer {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use crate::config::settings::TEXT_SCALE_MAX;
     use crate::game::api::Rect;
     use crate::game::fake::with_game;
     use crate::game::zones::{Zone, ZoneKind};
-    use crate::ui::text::TEXT_SCALE_MAX;
 
     #[test]
     fn a_panel_grows_with_the_text_as_far_as_it_fits() {

@@ -729,6 +729,7 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::config::layout::Input;
+    use crate::config::settings::ZOOM_MIN;
     use crate::game::api::Point;
     use crate::game::fake::{Call, WEAPON_SIZE, calls, with_game};
     use crate::game::offsets::{
@@ -739,7 +740,7 @@ mod tests {
     use crate::game::zones::Zone;
     use crate::input::pad::PadFrame;
     use crate::ui::overlay::{Notice, PAD_LOST_NOTICE};
-    use crate::ui::zoom::{View, ZOOM_MIN};
+    use crate::ui::zoom::View;
 
     const LIMITS: Limits = Limits { long_press: 0.5, slop: 10.0, step: 10.0 };
     /// A frame step at the game's frame rate.

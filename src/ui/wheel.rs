@@ -11,12 +11,12 @@ use super::plates::{
     AUTO_BADGE, AUTOPAUSE_BADGES, Armament, SWAP_BADGES, ZOOM_OFF_BADGE, armament_of, crew_plates, is_knob,
     layout_plates, show_tuning, swap_glyph, system_plates, times, weapon_slot,
 };
-use super::text::{self, TEXT_SCALE_AUTO, TEXT_SIZES};
-use super::zoom::{self, ZOOM_AUTO, ZOOM_MIN};
+use super::text::{self, TEXT_SIZES};
+use super::zoom;
 use crate::config::layout::{Action, Builtin, WHEEL_SLOTS, WheelKind};
 use crate::config::settings::{
-    AUTOPAUSE_AIM, AUTOPAUSE_ALL, AUTOPAUSE_WHEEL, FRAME_FILTER_KEY, HUD_SHIFT_KEY, SWAP_BUTTONS_KEY, TOUCH_KEY,
-    Tuning, option_name,
+    AUTOPAUSE_AIM, AUTOPAUSE_ALL, AUTOPAUSE_WHEEL, Backdrop, FRAME_FILTER_KEY, HUD_SHIFT_KEY, SWAP_BUTTONS_KEY,
+    TEXT_SCALE_AUTO, TOUCH_KEY, Tuning, WheelPlace, ZOOM_AUTO, ZOOM_MIN, option_name,
 };
 use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
@@ -89,46 +89,6 @@ const WINDOW_COLOR: GlColor = GlColor::new(0.47, 0.39, 0.38, 0.85);
 const DARK_COLOR: GlColor = GlColor::new(0.16, 0.14, 0.13, 0.85);
 const DIM_COLOR: GlColor = GlColor::new(0.0, 0.0, 0.0, 0.5);
 const POWER_COLOR: GlColor = GlColor::new(0.47, 0.95, 0.47, 1.0);
-/// What lies under a wheel's plates.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum Backdrop {
-    /// An octagon in the game's window frame, filled as its event window.
-    #[default]
-    Octagon,
-    /// The octagon filled as the game's dark boxes.
-    OctagonDark,
-    /// A circle in the window frame, filled as the event window.
-    Circle,
-    /// The circle filled as the game's dark boxes.
-    CircleDark,
-    /// The whole frame dimmed.
-    Dim,
-    /// A dark disc, half see-through.
-    Disc,
-}
-
-/// Backdrops by their names in the config.
-pub const BACKDROPS: [(&str, Backdrop); 6] = [
-    ("octagon", Backdrop::Octagon),
-    ("octagon_dark", Backdrop::OctagonDark),
-    ("circle", Backdrop::Circle),
-    ("circle_dark", Backdrop::CircleDark),
-    ("dim", Backdrop::Dim),
-    ("disc", Backdrop::Disc),
-];
-
-/// Where a wheel opens.
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
-pub enum WheelPlace {
-    /// In the middle of the frame part the screen shows.
-    #[default]
-    Center,
-    /// Around the cursor.
-    Cursor,
-}
-
-/// Wheel places by their names in the config.
-pub const WHEEL_PLACES: [(&str, WheelPlace); 2] = [("center", WheelPlace::Center), ("cursor", WheelPlace::Cursor)];
 
 /// Draws `backdrop` under a wheel's plates around (`ox`, `oy`).
 fn draw_backdrop(backdrop: Backdrop, (ox, oy): (f32, f32)) {

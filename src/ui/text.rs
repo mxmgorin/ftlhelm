@@ -14,6 +14,7 @@ use std::ffi::c_int;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
+use crate::config::settings::{TEXT_SCALE_AUTO, TEXT_SCALE_MAX};
 use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
 use crate::game::api::{FontData, Point, Rect, api};
@@ -23,9 +24,6 @@ use crate::game::offsets::{
 };
 use crate::ui::zoom::Span;
 
-/// The `text_scale` value that leaves the scale to the screen.
-pub const TEXT_SCALE_AUTO: f32 = 0.0;
-pub const TEXT_SCALE_MAX: f32 = 2.0;
 /// Auto scale: the share of the game's text size kept on a shrunk screen.
 const AUTO_TEXT_SIZE: f32 = 0.875;
 const UNSCALED: f32 = 1.0;
