@@ -21,7 +21,7 @@ use super::api::Rect;
 use super::mem::Obj;
 use super::offsets::*;
 use super::state;
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::now_s;
 use crate::game::actions::MouseButton;
 

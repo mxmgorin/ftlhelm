@@ -1,7 +1,7 @@
 //! The virtual cursor: game to window coordinates, stick movement, D-pad focus moves
 //! between zones, and the first item a screen opens on.
 
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::{clampf, log, now_s};
 use crate::game::actions::mouse_move;
 use crate::game::api::{Point, Rect};

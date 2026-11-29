@@ -6,7 +6,7 @@
 //! logs, so a trigger read as a stick resting at one end does not log at rest. The trace
 //! stops polling once every button and direction has logged.
 
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::log;
 use crate::game::api::api;
 use crate::input::evdev::EventNode;

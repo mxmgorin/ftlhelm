@@ -4,7 +4,7 @@
 
 use super::draw::*;
 use super::text;
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::{clampf, now_s};
 use crate::game::offsets::*;
 use crate::game::state;

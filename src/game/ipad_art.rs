@@ -10,7 +10,7 @@
 use std::ffi::CStr;
 use std::sync::atomic::{AtomicBool, Ordering};
 
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::log;
 use crate::game::api::{GlColor, Ptr, Rect, api};
 use crate::game::mem::Obj;

@@ -10,7 +10,7 @@ use super::mem::Obj;
 use super::offsets::*;
 use super::state;
 use super::zones::{ZoneKind, ship_center};
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::log;
 
 const SPEED_LEVEL_NORMAL: i32 = 0;

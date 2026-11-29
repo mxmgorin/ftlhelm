@@ -19,8 +19,8 @@
 use super::draw::*;
 use super::overlay::{HELP_FONT, HELP_LINE, HELP_PAD, PANEL_MARGIN, band_text_top, draw_window, panel_scale};
 use super::text;
+use crate::app::layer::Layer;
 use crate::config::layout::Input;
-use crate::core::layer::Layer;
 use crate::core::util::log;
 use crate::game::actions::{text_event, type_char};
 use crate::game::api::GlColor;

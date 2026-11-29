@@ -7,7 +7,7 @@ use super::api::{Point, Rect};
 use super::mem::Obj;
 use super::offsets::*;
 use super::state;
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::log;
 use crate::ui::text;
 

@@ -14,8 +14,8 @@ use std::ffi::c_int;
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
 
+use crate::app::layer::Layer;
 use crate::config::settings::{TEXT_SCALE_AUTO, TEXT_SCALE_MAX};
-use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
 use crate::game::api::{FontData, Point, Rect, api};
 use crate::game::mem::Obj;

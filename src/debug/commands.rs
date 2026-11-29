@@ -4,8 +4,8 @@ use std::fs::File;
 use std::io::Read;
 use std::os::unix::fs::OpenOptionsExt;
 
+use crate::app::layer::Layer;
 use crate::config::layout::{Input, Slot, SlotMode};
-use crate::core::layer::Layer;
 use crate::core::util::log;
 use crate::game::actions::{MouseButton, key_down, key_up, shift_count};
 use crate::game::api::api;

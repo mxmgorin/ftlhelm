@@ -1,9 +1,9 @@
 //! Pad reading through the SIL joystick API: face labels, sticks and triggers as digital
 //! inputs, flicks, and the per-frame dispatch.
 
+use crate::app::layer::Layer;
 use crate::config::layout::{INPUT_COUNT, Input, SIL_BUTTONS, SLOT_COUNT, Slot, SlotMode};
 use crate::config::settings::{AUTOPAUSE_AIM, FLICK_OFF, FOCUS_REPEAT_S, RUMBLE_STRENGTH, SWAP_AB, SWAP_XY};
-use crate::core::layer::Layer;
 use crate::core::util::{log, nul_terminated};
 use crate::debug::pad_log::PadTrace;
 use crate::game::actions::{mouse_move, toggle_pause};

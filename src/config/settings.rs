@@ -6,8 +6,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
+use crate::app::layer::Layer;
 use crate::config::layout::{CONFIG_SECTION, DEFAULT_LAYOUT};
-use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
 use crate::ui::overlay::{LAYOUT_NOTICE_S, LAYOUT_UPDATED_NOTICE, Notice};
 

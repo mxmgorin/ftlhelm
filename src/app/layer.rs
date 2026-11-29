@@ -2,9 +2,9 @@
 
 use std::sync::{Mutex, TryLockError};
 
-use super::util::FrameClock;
 use crate::config::layout::Layout;
 use crate::config::settings::{FileWatch, Settings};
+use crate::core::util::FrameClock;
 use crate::debug::commands::Commands;
 use crate::debug::fps::FpsLog;
 use crate::game::actions::Actions;

@@ -3,7 +3,7 @@
 
 use std::fmt;
 
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::{log, now_s};
 
 const MS_PER_S: f64 = 1000.0;

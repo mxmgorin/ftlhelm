@@ -23,8 +23,8 @@
 use std::sync::Mutex;
 use std::sync::atomic::{AtomicU32, Ordering};
 
+use crate::app::layer::Layer;
 use crate::config::settings::{ZOOM_AUTO, ZOOM_MAX, ZOOM_MIN};
-use crate::core::layer::Layer;
 use crate::core::util::{clampf, log, now_s};
 use crate::game::api::{Rect, api};
 use crate::game::offsets::{GAME_H, GAME_W};

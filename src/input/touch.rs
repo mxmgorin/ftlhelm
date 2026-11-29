@@ -22,7 +22,7 @@
 
 use std::collections::VecDeque;
 
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::{log, now_s};
 use crate::game::actions::{MouseButton, toggle_pause};
 use crate::game::api::{Rect, api};

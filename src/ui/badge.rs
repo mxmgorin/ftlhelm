@@ -14,8 +14,8 @@ use std::sync::atomic::{AtomicBool, Ordering};
 
 use super::draw::*;
 use super::zoom::View;
+use crate::app::layer::Layer;
 use crate::config::layout::truncate_label;
-use crate::core::layer::Layer;
 use crate::core::util::clampf;
 use crate::game::api::{GlColor, Ptr};
 use crate::game::offsets::*;

@@ -6,8 +6,9 @@
 //! symbol table, hooks the game loop, and drives the game through its own mouse and key
 //! handlers. The game binary on disk is never changed.
 //!
-//! Modules: `core` resolves symbols, places hooks and runs the per-frame entry; `config`
-//! reads the layout and its settings; `game` reads and drives the game's objects; `input`
+//! Modules: `app` holds the layer, places hooks and runs the per-frame entry; `core`
+//! resolves symbols, patches code and reports crashes; `config` reads the layout and its
+//! settings; `game` reads and drives the game's objects; `input`
 //! reads the pad, resolves bindings and moves the cursor; `ui` draws over the game;
 //! `debug` serves the FIFO test channel.
 //!
@@ -21,6 +22,7 @@
 
 #![cfg_attr(test, allow(dead_code))]
 
+mod app;
 mod config;
 mod core;
 mod debug;
@@ -32,4 +34,4 @@ mod ui;
 #[cfg(not(test))]
 #[used]
 #[unsafe(link_section = ".init_array")]
-static INIT: extern "C" fn() = core::main::init;
+static INIT: extern "C" fn() = app::hooks::init;

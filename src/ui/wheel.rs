@@ -13,12 +13,12 @@ use super::plates::{
 };
 use super::text::{self, TEXT_SIZES};
 use super::zoom;
+use crate::app::layer::Layer;
 use crate::config::layout::{Action, Builtin, WHEEL_SLOTS, WheelKind};
 use crate::config::settings::{
     AUTOPAUSE_AIM, AUTOPAUSE_ALL, AUTOPAUSE_WHEEL, Backdrop, FRAME_FILTER_KEY, HUD_SHIFT_KEY, SWAP_BUTTONS_KEY,
     TEXT_SCALE_AUTO, TOUCH_KEY, Tuning, WheelPlace, ZOOM_AUTO, ZOOM_MIN, option_name,
 };
-use crate::core::layer::Layer;
 use crate::core::util::{clampf, log};
 use crate::game::actions::{self, MouseButton, tap_key, toggle_pause};
 use crate::game::api::{GlColor, Ptr, api};

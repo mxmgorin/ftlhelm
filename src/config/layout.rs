@@ -1,8 +1,8 @@
 //! Layout parsing: gptokeyb2-style [controls] states, HOLD | TAP bindings, builtins, and
 //! [wheel:NAME] sections with plate labels and icons.
 
+use crate::app::layer::Layer;
 use crate::config::settings::{Settings, tunable};
-use crate::core::layer::Layer;
 use crate::core::util::log;
 use crate::game::offsets::{KEY_ENTER, KEY_ESCAPE, KEY_F_COUNT, KEY_F1, KEY_LSHIFT, KEY_SPACE};
 

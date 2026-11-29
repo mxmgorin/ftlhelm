@@ -21,12 +21,14 @@ use std::ffi::{CStr, c_char, c_int, c_void};
 use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
-use super::crash::{self, Phase};
-use super::hook::{Exe, accept_buttons_only_pads, hook, mapped_executable, query_all_touch_devices, redirect_step_cap};
 use super::layer::with_layer;
-use super::util::{line_buffer_stdout, log, now_s, open_log_file};
 use crate::config::layout::DEFAULT_LAYOUT;
 use crate::config::settings::layout_path;
+use crate::core::crash::{self, Phase};
+use crate::core::hook::{
+    Exe, accept_buttons_only_pads, hook, mapped_executable, query_all_touch_devices, redirect_step_cap,
+};
+use crate::core::util::{line_buffer_stdout, log, now_s, open_log_file};
 use crate::game::actions::shift_held;
 use crate::game::api::{self, Api, FontData, GlColor, Point, Ptr, SYMBOLS, api};
 use crate::game::mem::Obj;

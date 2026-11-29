@@ -17,7 +17,7 @@
 
 use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
 
-use crate::core::layer::Layer;
+use crate::app::layer::Layer;
 use crate::core::util::log;
 use crate::game::api::{GlColor, Ptr, api};
 use crate::game::mem::Obj;
