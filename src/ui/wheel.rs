@@ -737,7 +737,7 @@ impl Layer {
             Some(Action::RClick) => self.click_tap(MouseButton::Right),
             Some(Action::Builtin(b)) => self.perform_tap(Action::Builtin(b), Source::Plate),
             Some(Action::Set(i)) => {
-                self.tune(i, None);
+                self.cfg.tune(i, None);
                 self.buzz();
             }
             Some(Action::Wheel(next)) => {
@@ -795,7 +795,7 @@ impl Layer {
                 Action::Builtin(Builtin::Autopause) => self.tune_autopause(Some(dir > 0)),
                 Action::Builtin(Builtin::DpadMode) => self.bind.dpad_mouse = dir > 0,
                 Action::Set(i) => {
-                    self.tune(i, Some(dir > 0));
+                    self.cfg.tune(i, Some(dir > 0));
                     self.buzz();
                 }
                 _ => return,

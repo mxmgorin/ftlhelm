@@ -277,7 +277,7 @@ impl Layer {
             Action::Builtin(b) => self.builtin(b, source, down),
             Action::Set(i) => {
                 if down {
-                    self.tune(i, None);
+                    self.cfg.tune(i, None);
                     self.save_tuned();
                 }
             }
@@ -408,7 +408,7 @@ impl Layer {
 
     /// Moves autopause a step up or down, or without `up` to its next mode.
     pub fn tune_autopause(&mut self, up: Option<bool>) {
-        self.tune(tunable(AUTOPAUSE_KEY).expect("autopause is a number with a step"), up);
+        self.cfg.tune(tunable(AUTOPAUSE_KEY).expect("autopause is a number with a step"), up);
     }
 
     /// Saves the tuned values, unless the open settings wheel will on its close.

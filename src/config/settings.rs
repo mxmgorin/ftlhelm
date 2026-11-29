@@ -6,10 +6,8 @@ use std::io::ErrorKind;
 use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
-use crate::app::layer::Layer;
 use crate::config::layout::{CONFIG_SECTION, DEFAULT_LAYOUT};
 use crate::sys::util::{clampf, log};
-use crate::ui::overlay::{LAYOUT_NOTICE_S, LAYOUT_UPDATED_NOTICE, Notice};
 
 const LAYOUT_ENV: &str = "FTLHELM_LAYOUT";
 /// Keys named outside the options table.
@@ -47,7 +45,7 @@ const FILE_POLL_S: f64 = 1.0;
 /// to the default, its settings carried over and the file kept with PREVIOUS_LAYOUT_EXT.
 const LAYOUT_VERSION_KEY: &str = "layout_version";
 const LAYOUT_VERSION: i32 = 7;
-const PREVIOUS_LAYOUT_EXT: &str = "old.ini";
+pub const PREVIOUS_LAYOUT_EXT: &str = "old.ini";
 
 const SPEED_LEVEL_MIN: f32 = 1.0;
 const SPEED_LEVEL_MAX: f32 = 6.0;
@@ -542,6 +540,15 @@ impl Settings {
             _ => self.step(i, true),
         }
     }
+
+    /// Moves tunable setting `i` a step up or down, or without `up` to its next value.
+    pub fn tune(&mut self, i: usize, up: Option<bool>) {
+        match up {
+            Some(up) => self.step(i, up),
+            None => self.cycle(i),
+        }
+        log!("{} {}", option_name(i), self.value_text(&OPTIONS[i].1));
+    }
 }
 
 /// The value `value`'s first word names in `names`.
@@ -696,41 +703,62 @@ fn changed(path: &Path, last: &mut Option<SystemTime>) -> bool {
     true
 }
 
-impl Layer {
-    /// The settings as the layer holds them, the zoom at its level, as the layout file writes
-    /// them.
-    pub fn tuned(&self) -> Values {
-        let mut cfg = self.cfg.clone();
-        cfg.zoom = self.zoom.level;
-        cfg.values()
-    }
+/// The layout file's text after a change, and whether it replaced the file of an older version.
+pub struct Reload {
+    pub text: String,
+    /// The file's path as the log names it.
+    pub origin: String,
+    pub upgraded: bool,
+}
 
-    /// Moves tunable setting `i` a step up or down, or without `up` to its next value.
-    pub fn tune(&mut self, i: usize, up: Option<bool>) {
-        match up {
-            Some(up) => self.cfg.step(i, up),
-            None => self.cfg.cycle(i),
+impl FileWatch {
+    /// Re-reads the layout file when its mtime changes, at most once per poll interval, after
+    /// writing the default where it is missing; returns the text to load.
+    pub fn poll(&mut self, t: f64) -> Option<Reload> {
+        if self.last_poll.is_some_and(|last| t - last < FILE_POLL_S) {
+            return None;
         }
-        log!("{} {}", option_name(i), self.cfg.value_text(&OPTIONS[i].1));
+        self.last_poll = Some(t);
+        let path = self.path.clone()?;
+        self.restore_default(&path);
+        if !changed(&path, &mut self.layout_mtime) {
+            return None;
+        }
+        match std::fs::read_to_string(&path) {
+            // An empty file is a save caught midway; the current layout stays.
+            Ok(text) if text.is_empty() => None,
+            Ok(text) => {
+                let (text, upgraded) = self.upgrade_layout(&path, text);
+                Some(Reload { text, origin: path.display().to_string(), upgraded })
+            }
+            Err(_) => {
+                log!("layout: cannot open {}", path.display());
+                None
+            }
+        }
     }
 
-    /// Writes the settings that differ from what the layout file holds into its [config]
-    /// section.
-    pub fn save_tuned(&mut self) {
-        let Some(path) = self.files.path.clone() else {
+    /// Records `values` as the settings the layout file holds.
+    pub fn mark_written(&mut self, values: Values) {
+        self.written = Some(values);
+    }
+
+    /// Writes the settings of `now` that differ from what the layout file holds into its
+    /// [config] section.
+    pub fn save(&mut self, now: Values) {
+        let Some(path) = self.path.clone() else {
             return;
         };
-        let now = self.tuned();
-        let before = self.files.written.clone().unwrap_or_else(|| Settings::default().values());
+        let before = self.written.clone().unwrap_or_else(|| Settings::default().values());
         let changed = differing(&before, &now);
         if changed.is_empty() {
             return;
         }
         match std::fs::read_to_string(&path).and_then(|text| write_whole(&path, &set_config(&text, &changed))) {
             Ok(()) => {
-                self.files.written = Some(now);
+                self.written = Some(now);
                 // The layer's own write is no edit to reload.
-                self.files.layout_mtime = mtime(&path);
+                self.layout_mtime = mtime(&path);
                 log!("saved:{}", changed.iter().map(|(key, value)| format!(" {key}={value}")).collect::<String>());
             }
             Err(e) => log!("cannot save {}: {e}", path.display()),
@@ -740,18 +768,18 @@ impl Layer {
     /// Writes the default layout where the layout file is missing, so deleting the file resets
     /// the layout; a failed write is logged once until a file appears.
     fn restore_default(&mut self, path: &Path) {
-        if self.files.default_failed && !path.exists() {
+        if self.default_failed && !path.exists() {
             return;
         }
         match write_if_missing(path, DEFAULT_LAYOUT) {
             Ok(wrote) => {
-                self.files.default_failed = false;
+                self.default_failed = false;
                 if wrote {
                     log!("layout: default written to {}", path.display());
                 }
             }
             Err(e) => {
-                self.files.default_failed = true;
+                self.default_failed = true;
                 log!("layout: cannot write the default to {}: {e}", path.display());
             }
         }
@@ -759,48 +787,24 @@ impl Layer {
 
     /// Replaces the layout file at `path`, holding `text`, with the upgraded default when its
     /// version is older than LAYOUT_VERSION, the old file kept beside it; returns the text to
-    /// load, the old one when the replacement fails.
-    fn upgrade_layout(&mut self, path: &Path, text: String) -> String {
+    /// load, the old one when the replacement fails, and whether the file was replaced.
+    fn upgrade_layout(&mut self, path: &Path, text: String) -> (String, bool) {
         let version = layout_version(&text);
         if version >= LAYOUT_VERSION {
-            return text;
+            return (text, false);
         }
         let new = upgraded(&text);
         let previous = path.with_extension(PREVIOUS_LAYOUT_EXT);
         match write_whole(&previous, &text).and_then(|()| write_whole(path, &new)) {
             Ok(()) => {
                 // The layer's own write is no edit to reload.
-                self.files.layout_mtime = mtime(path);
-                self.notice = Some(Notice::for_seconds(LAYOUT_UPDATED_NOTICE, LAYOUT_NOTICE_S));
+                self.layout_mtime = mtime(path);
                 log!("layout: version {version} replaced by the default, the old file kept as {}", previous.display());
-                new
+                (new, true)
             }
             Err(e) => {
                 log!("layout: cannot replace version {version} at {}: {e}", path.display());
-                text
-            }
-        }
-    }
-
-    /// Re-reads the layout when its mtime changes, at most once per poll interval.
-    pub fn poll_files(&mut self, t: f64) {
-        if self.files.last_poll.is_some_and(|last| t - last < FILE_POLL_S) {
-            return;
-        }
-        self.files.last_poll = Some(t);
-        if let Some(path) = self.files.path.clone() {
-            self.restore_default(&path);
-            if changed(&path, &mut self.files.layout_mtime) {
-                match std::fs::read_to_string(&path) {
-                    // An empty file is a save caught midway; the current layout stays.
-                    Ok(text) if text.is_empty() => {}
-                    Ok(text) => {
-                        let text = self.upgrade_layout(&path, text);
-                        self.load_layout(&text, &path.display().to_string());
-                        self.files.written = Some(self.tuned());
-                    }
-                    Err(_) => log!("layout: cannot open {}", path.display()),
-                }
+                (text, false)
             }
         }
     }
@@ -889,15 +893,13 @@ mod tests {
         let previous = path.with_extension(PREVIOUS_LAYOUT_EXT);
         let old = "[config]\nzoom = 2\n";
         std::fs::write(&path, old).expect("a writable temp dir");
-        let mut l = Layer::default();
-        let text = l.upgrade_layout(&path, old.to_string());
+        let mut files = FileWatch::default();
+        let (text, replaced) = files.upgrade_layout(&path, old.to_string());
+        assert!(replaced);
         assert_eq!(text, upgraded(old));
         assert_eq!(std::fs::read_to_string(&path).ok(), Some(text.clone()));
         assert_eq!(std::fs::read_to_string(&previous).ok().as_deref(), Some(old));
-        assert!(l.notice.is_some());
-        l.notice = None;
-        assert_eq!(l.upgrade_layout(&path, text.clone()), text, "a current file stays");
-        assert!(l.notice.is_none());
+        assert_eq!(files.upgrade_layout(&path, text.clone()), (text, false), "a current file stays");
         let _ = std::fs::remove_file(&path);
         let _ = std::fs::remove_file(&previous);
     }

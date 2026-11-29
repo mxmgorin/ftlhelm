@@ -1,7 +1,6 @@
 //! Layout parsing: gptokeyb2-style [controls] states, HOLD | TAP bindings, builtins, and
 //! [wheel:NAME] sections with plate labels and icons.
 
-use crate::app::layer::Layer;
 use crate::config::settings::{Settings, tunable};
 use crate::game::offsets::{KEY_ENTER, KEY_ESCAPE, KEY_F_COUNT, KEY_F1, KEY_LSHIFT, KEY_SPACE};
 use crate::sys::util::log;
@@ -483,21 +482,6 @@ fn parse_icon(spec: &str) -> Option<IconSpec> {
         None => (spec, None),
     };
     Some(IconSpec { path: path.to_string(), region })
-}
-
-impl Layer {
-    /// Replaces the layout and the settings with those parsed from `text`, closing any wheel,
-    /// dropping pushed states and pending presses, and setting the zoom level.
-    pub fn load_layout(&mut self, text: &str, origin: &str) {
-        let (layout, cfg) = Layout::parse(text);
-        self.close_wheel();
-        log!("layout: {} states, {} wheels from {origin}", layout.states.len(), layout.wheels.len());
-        self.cfg = cfg;
-        log!("config:{}", self.cfg.describe());
-        self.zoom.level = self.cfg.zoom;
-        self.layout = layout;
-        self.bind.reset();
-    }
 }
 
 #[cfg(test)]
