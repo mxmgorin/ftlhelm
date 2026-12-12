@@ -335,8 +335,8 @@ impl Layer {
 mod tests {
     use super::*;
     use crate::config::layout::LABEL_CHARS;
-    use crate::game::actions::Volley;
     use crate::game::fake::{WEAPON_SIZE, with_game};
+    use crate::input::assist::Volley;
 
     const BANNER: (f32, f32, f32) = (264.0, 72.0, 49.0);
     const LINE_W: f32 = 200.0;

@@ -8,7 +8,7 @@ use crate::game::actions::{self, MouseButton, key_down, key_up, set_shift, tap_k
 use crate::game::api::api;
 use crate::game::offsets::*;
 use crate::game::state;
-use crate::game::zones::ZoneKind;
+use crate::input::zones::ZoneKind;
 use crate::sys::util::{log, now_s};
 
 /// A cancel press this soon after one that backed out or was held back leaves the pause alone.

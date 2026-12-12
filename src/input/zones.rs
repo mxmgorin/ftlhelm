@@ -3,11 +3,11 @@
 
 use std::sync::Mutex;
 
-use super::api::{Point, Rect};
-use super::mem::Obj;
-use super::offsets::*;
-use super::state;
 use crate::app::layer::Layer;
+use crate::game::api::{Point, Rect};
+use crate::game::mem::Obj;
+use crate::game::offsets::*;
+use crate::game::state;
 use crate::sys::util::log;
 use crate::ui::text;
 

@@ -13,10 +13,10 @@ use crate::game::offsets::{
     SILJOY_NUM_BUTTONS, SILJOY_PRODUCT, SILJOY_SIZE, SILJOY_VENDOR,
 };
 use crate::game::state;
-use crate::game::zones::ship_center;
 use crate::input::evdev::EventNode;
 use crate::input::sdl_map::{self, AXES, AXIS_LABELS, MappedAxis, Resolved, SdlMap};
 use crate::input::sdl_sticks::{Kept, SdlSticks};
+use crate::input::zones::ship_center;
 use crate::sys::util::{log, nul_terminated};
 use crate::ui::overlay::{Notice, PAD_LOST_NOTICE};
 
@@ -885,8 +885,8 @@ mod tests {
     use crate::game::api::Rect;
     use crate::game::fake::{Call, FakePad, calls, set_pad, set_pads, with_game};
     use crate::game::offsets::{KEY_SPACE, MOUSE_AIMING, layout};
-    use crate::game::zones::{Zone, ZoneKind};
     use crate::input::bindings::Source;
+    use crate::input::zones::{Zone, ZoneKind};
     use crate::sys::util::now_s;
 
     const DT: f32 = 1.0 / 60.0;

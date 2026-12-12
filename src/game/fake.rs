@@ -233,6 +233,11 @@ pub fn calls() -> Vec<Call> {
     std::mem::take(&mut CALLS.lock().unwrap_or_else(|e| e.into_inner()))
 }
 
+/// The keys pressed since the last `calls`, which it takes.
+pub fn keys_down() -> Vec<i32> {
+    calls().into_iter().filter_map(|c| if let Call::KeyDown(k) = c { Some(k) } else { None }).collect()
+}
+
 /// Sets the engine's flag that the game takes typed text.
 pub fn set_text_input(on: bool) {
     let statics = *STATICS.get().expect("the text input flag is set inside with_game");
@@ -714,6 +719,45 @@ impl Game {
         let text_string = owner.at(off);
         self.string(text_string, TEXTSTRING_TEXT, text);
         text_string.set(TEXTSTRING_LITERAL, 1u8);
+    }
+
+    /// Makes `members` the crew control's selection.
+    pub fn select_crew(&mut self, members: &[Obj]) {
+        let items: Vec<Option<Obj>> = members.iter().copied().map(Some).collect();
+        self.arena.ptr_vector(self.gui.at(GUI_CREW_CONTROL + CREW_SELECTED), 0, &items);
+    }
+
+    /// A weapon box per slot, None for an empty one: whether its weapon is powered, a beam,
+    /// and aimed. Returns the weapon control.
+    pub fn weapons(&mut self, slots: &[Option<(bool, bool, bool)>]) -> Obj {
+        let mut boxes = Vec::new();
+        for &slot in slots {
+            let Some((powered, beam, aimed)) = slot else {
+                boxes.push(None);
+                continue;
+            };
+            let bp = self.arena.alloc(WEAPONBP_TYPE_NAME + size_of::<usize>());
+            self.string(bp, WEAPONBP_TYPE_NAME, if beam { BEAM_TYPE_NAME } else { "LASER" });
+            let weapon = self.arena.alloc(WEAPON_SIZE);
+            weapon.set(WEAPON_BLUEPRINT, bp.addr());
+            weapon.set(WEAPON_POWERED, powered as u8);
+            if aimed {
+                self.arena.vector(weapon, WEAPON_TARGETS, &[[0.0f32; 2]]);
+            }
+            let armament_box = self.arena.alloc(ARMAMENTBOX_ITEM + size_of::<usize>());
+            armament_box.set(ARMAMENTBOX_ITEM, weapon.addr());
+            boxes.push(Some(armament_box));
+        }
+        let control = self.gui.at(GUI_COMBAT_CONTROL + COMBAT_WEAPON_CONTROL);
+        self.arena.ptr_vector(control, ARMAMENT_BOXES, &boxes);
+        control
+    }
+
+    /// The weapon in `slot` takes a target, its aim done.
+    pub fn aim(&mut self, control: Obj, slot: usize) {
+        control.set(WEAPONCTRL_ARMED, 0usize);
+        let weapon = state::armament_item(control, slot).expect("a weapon in the slot");
+        self.arena.vector(weapon, WEAPON_TARGETS, &[[0.0f32; 2]]);
     }
 
     /// Lays out the crew control's boxes, one per member in hotkey order.

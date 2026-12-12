@@ -602,7 +602,7 @@ pub fn fps_control() -> Obj {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::game::fake::{Game, live_strings, set_tutorial_running, with_game};
+    use crate::game::fake::{live_strings, set_tutorial_running, with_game};
 
     #[test]
     fn the_topmost_window_gives_the_rect() {
@@ -655,12 +655,6 @@ mod tests {
         });
     }
 
-    /// Makes `members` the crew control's selection.
-    fn select(g: &mut Game, members: &[Obj]) {
-        let items: Vec<Option<Obj>> = members.iter().copied().map(Some).collect();
-        g.arena.ptr_vector(g.gui.at(GUI_CREW_CONTROL + CREW_SELECTED), 0, &items);
-    }
-
     #[test]
     fn a_lockdown_takes_the_selected_charged_crystals_else_the_only_charged_one() {
         with_game(|g| {
@@ -675,16 +669,16 @@ mod tests {
             charge(cy, 1.0);
             charge(quartz, 1.0);
             assert_eq!(lockdown(), Lockdown::Ambiguous);
-            select(g, &[ann]);
+            g.select_crew(&[ann]);
             assert_eq!(lockdown(), Lockdown::Ambiguous, "no crystal selected");
-            select(g, &[ann, quartz]);
+            g.select_crew(&[ann, quartz]);
             assert_eq!(lockdown(), Lockdown::Ready(vec![quartz]));
-            select(g, &[cy, quartz]);
+            g.select_crew(&[cy, quartz]);
             assert_eq!(lockdown(), Lockdown::Ready(vec![cy, quartz]));
             charge(cy, 0.25);
-            select(g, &[cy]);
+            g.select_crew(&[cy]);
             assert_eq!(lockdown(), Lockdown::Charging(0.25), "the selected crystal keeps the other out");
-            select(g, &[]);
+            g.select_crew(&[]);
             assert_eq!(lockdown(), Lockdown::Ready(vec![quartz]));
             charge(quartz, 0.5);
             assert_eq!(lockdown(), Lockdown::Charging(0.5));

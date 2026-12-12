@@ -17,12 +17,12 @@
 
 use std::f32::consts::TAU;
 
-use super::api::Rect;
-use super::mem::Obj;
-use super::offsets::*;
-use super::state;
 use crate::app::layer::Layer;
 use crate::game::actions::MouseButton;
+use crate::game::api::Rect;
+use crate::game::mem::Obj;
+use crate::game::offsets::*;
+use crate::game::state;
 use crate::sys::util::now_s;
 
 /// A full turn of the beam in this many steps.

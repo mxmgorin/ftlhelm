@@ -26,7 +26,7 @@ use crate::app::layer::Layer;
 use crate::game::actions::{MouseButton, toggle_pause};
 use crate::game::api::{Rect, api};
 use crate::game::state;
-use crate::game::zones::{HudBox, ZoneKind, hud_boxes};
+use crate::input::zones::{HudBox, ZoneKind, hud_boxes};
 use crate::sys::util::{log, now_s};
 use crate::ui::draw::{RING_LIT_COLOR, RING_READY_COLOR, RING_SEGMENTS, draw_ring_timer};
 
@@ -737,8 +737,8 @@ mod tests {
         GAME_H, GAME_W, GUI_COMBAT_CONTROL, GUI_CREW_CONTROL, GUI_SYS_CONTROL, KEY_SPACE, MOUSE_VALID, PLAYER_SHIP_ID,
         SYS_SHIELDS, SYSBOX_LOCATION, SYSBOX_SYSTEM, SYSCTRL_BOXES, SYSCTRL_POSITION, WEAPON_POWERED,
     };
-    use crate::game::zones::Zone;
     use crate::input::pad::PadFrame;
+    use crate::input::zones::Zone;
     use crate::ui::overlay::{Notice, PAD_LOST_NOTICE};
     use crate::ui::zoom::View;
 

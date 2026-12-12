@@ -7,7 +7,7 @@ use super::text;
 use crate::app::layer::Layer;
 use crate::game::offsets::*;
 use crate::game::state;
-use crate::game::zones::ZoneKind;
+use crate::input::zones::ZoneKind;
 use crate::sys::util::{clampf, now_s};
 
 pub const HELP_FONT: i32 = WHEEL_FONT;
@@ -301,7 +301,7 @@ mod tests {
     use crate::config::settings::TEXT_SCALE_MAX;
     use crate::game::api::Rect;
     use crate::game::fake::with_game;
-    use crate::game::zones::{Zone, ZoneKind};
+    use crate::input::zones::{Zone, ZoneKind};
 
     #[test]
     fn a_panel_grows_with_the_text_as_far_as_it_fits() {

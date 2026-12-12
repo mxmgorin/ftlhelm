@@ -29,9 +29,9 @@ use crate::game::api::{self, Api, FontData, GlColor, Point, Ptr, SYMBOLS, api};
 use crate::game::mem::Obj;
 use crate::game::offsets::{MOUSE_INVALID_POINTER, MOUSE_VALID_POINTER, build_by_id, install_layout};
 use crate::game::string::GameString;
-use crate::game::zones::record_button;
 use crate::game::{hotkey_screen, hud, ipad_art, sound, state};
 use crate::input::touch::{self, TouchPhase};
+use crate::input::zones::record_button;
 use crate::sys::crash::{self, Phase};
 use crate::sys::hook::{
     Exe, accept_buttons_only_pads, hook, mapped_executable, query_all_touch_devices, redirect_step_cap,

@@ -8,7 +8,7 @@ use crate::game::mem::Obj;
 use crate::game::offsets::*;
 use crate::game::state;
 use crate::game::volume;
-use crate::game::zones::{Zone, ZoneKind};
+use crate::input::zones::{Zone, ZoneKind};
 use crate::sys::util::{clampf, log, now_s};
 use crate::ui::zoom::Span;
 
@@ -509,7 +509,7 @@ fn index(i: Option<usize>) -> i64 {
 mod tests {
     use super::*;
     use crate::game::fake::with_game;
-    use crate::game::zones::Button;
+    use crate::input::zones::Button;
 
     const AIM: Aim = Aim { cones: [30.0, 60.0], side_weight: 2.0 };
 
