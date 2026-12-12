@@ -6,11 +6,12 @@
 //! symbol table, hooks the game loop, and drives the game through its own mouse and key
 //! handlers. The game binary on disk is never changed.
 //!
-//! Modules: `app` holds the layer, places hooks and runs the per-frame entry; `sys`
-//! resolves symbols, patches code and reports crashes; `config` reads the layout and its
-//! settings; `game` reads and drives the game's objects; `input`
-//! reads the pad, resolves bindings and moves the cursor; `ui` draws over the game;
-//! `debug` serves the FIFO test channel.
+//! Modules: `sys` resolves symbols, patches code and reports crashes; `game` reads and drives
+//! the game's objects; `config` reads the layout and its settings. These three are layers, each
+//! reaching only those before it, as `layers` checks. `input` reads the pad and touch, resolves
+//! bindings, moves the cursor and acts for the player; `ui` draws over the game and lays out its
+//! HUD; `debug` serves the FIFO test channel; `app` holds the layer, places the hooks and runs the
+//! per-frame entry. These four reach any module and add their methods to the layer.
 //!
 //! State lives in one `Layer`, borrowed by one hook at a time. What the game reaches while
 //! a hook holds it (hit-tested buttons, the Shift count, the CApp pointer) lives apart, so
@@ -27,6 +28,8 @@ mod config;
 mod debug;
 mod game;
 mod input;
+#[cfg(test)]
+mod layers;
 mod sys;
 mod ui;
 
