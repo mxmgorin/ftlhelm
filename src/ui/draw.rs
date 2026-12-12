@@ -23,11 +23,11 @@ use std::f32::consts::SQRT_2;
 use std::sync::Mutex;
 
 use crate::game::api::{CppVector, GlColor, Ptr, Rect, api};
-use crate::game::ipad_art;
 use crate::game::mem::Obj;
 use crate::game::offsets::{TEXTURE_H, TEXTURE_W};
 use crate::game::string::GameString;
 use crate::sys::util::log;
+use crate::ui::ipad_art;
 
 pub const OVERLAY_LINE: f32 = 1.0;
 /// The game's outlined header font, as on its own buttons.

@@ -3,6 +3,8 @@ mod brand;
 pub mod draw;
 mod glyph;
 pub mod help;
+pub mod hud;
+pub mod ipad_art;
 pub mod keyboard;
 pub mod overlay;
 mod plates;

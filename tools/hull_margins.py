@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Prints HULL_MARGINS for src/game/hud.rs: the clear columns left and right of each player
+"""Prints HULL_MARGINS for src/ui/hud.rs: the clear columns left and right of each player
 hull image in an FTL ftl.dat, by image width. Needs Pillow.
 
     tools/hull_margins.py "/path/to/FTL Faster Than Light/data/ftl.dat"
