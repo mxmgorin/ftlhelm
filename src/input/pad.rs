@@ -10,7 +10,7 @@ use crate::game::api::api;
 use crate::game::mem::Obj;
 use crate::game::offsets::{
     EVDEV_INFO_SIZE, EVDEV_KEY_BITS, EVDEV_KEY_CODES, EVDEV_NAME, EVDEV_NAME_LEN, SIL_TABLE_LEN, SILJOY_EVENT_DEV,
-    SILJOY_NUM_BUTTONS, SILJOY_PRODUCT, SILJOY_SIZE, SILJOY_VENDOR,
+    SILJOY_NUM_BUTTONS, SILJOY_PRODUCT, SILJOY_SIZE, SILJOY_VENDOR, keymap_slot,
 };
 use crate::game::state;
 use crate::input::evdev::EventNode;
@@ -198,7 +198,7 @@ fn key_codes(joy: Obj) -> Vec<u16> {
 
 /// SIL's raw button for key code `code` of pad `joy`; None for a code it gives none.
 fn sil_raw(joy: Obj, code: u16) -> Option<i32> {
-    let raw = joy.get::<i8>(sdl_map::keymap_slot(code)?);
+    let raw = joy.get::<i8>(keymap_slot(code)?);
     (raw >= 0).then_some(raw as i32)
 }
 

@@ -22,7 +22,6 @@ use super::api::{self, Api, CppVector, GlColor, Point, Ptr, Rect, SYMBOLS};
 use super::mem::Obj;
 use super::offsets::*;
 use super::state;
-use crate::input::sdl_map::keymap_slot;
 
 /// The layout the stand-in game takes: the first supported build's.
 const STAND_IN: &Layout = &BUILDS[0].layout;

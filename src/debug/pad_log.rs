@@ -128,7 +128,7 @@ mod tests {
     use super::*;
     use crate::config::layout::SIL_BUTTONS;
     use crate::game::fake::{FakePad, set_pad, with_game};
-    use crate::input::sdl_map::BTN_JOYSTICK;
+    use crate::game::offsets::BTN_JOYSTICK;
 
     const NONE: [usize; 0] = [];
 

@@ -11,7 +11,7 @@
 use std::ops::RangeInclusive;
 
 use crate::config::layout::SIL_BUTTONS;
-use crate::game::offsets::{SILJOY_KEYMAP_HIGH, SILJOY_KEYMAP_LOW};
+use crate::game::offsets::BTN_JOYSTICK;
 
 const KEY_VOLUMEDOWN: u16 = 114;
 const KEY_VOLUMEUP: u16 = 115;
@@ -23,22 +23,6 @@ const ABS_RX: u16 = 0x03;
 const ABS_RY: u16 = 0x04;
 /// ABS_HAT0X to ABS_HAT3Y, which SDL numbers as hats.
 const ABS_HATS: RangeInclusive<u16> = 0x10..=0x17;
-pub const BTN_JOYSTICK: u16 = 0x120;
-pub const BTN_TRIGGER_HAPPY: u16 = 0x2c0;
-/// SIL's key tables: raw buttons for the codes from BTN_JOYSTICK, then from BTN_TRIGGER_HAPPY.
-pub const SIL_KEYMAP_LOW_LEN: u16 = 32;
-pub const SIL_KEYMAP_HIGH_LEN: u16 = 40;
-
-/// SIL's keymap slot of key code `code`; None for a code outside its button windows.
-pub fn keymap_slot(code: u16) -> Option<usize> {
-    if (BTN_JOYSTICK..BTN_JOYSTICK + SIL_KEYMAP_LOW_LEN).contains(&code) {
-        Some(SILJOY_KEYMAP_LOW + (code - BTN_JOYSTICK) as usize)
-    } else if (BTN_TRIGGER_HAPPY..BTN_TRIGGER_HAPPY + SIL_KEYMAP_HIGH_LEN).contains(&code) {
-        Some(SILJOY_KEYMAP_HIGH + (code - BTN_TRIGGER_HAPPY) as usize)
-    } else {
-        None
-    }
-}
 
 /// Mapping labels of the SIL buttons, in `Input` order.
 const BUTTON_LABELS: [&str; SIL_BUTTONS] = [
@@ -221,6 +205,7 @@ pub fn moves_sticks(axes: &[Option<MappedAxis>; AXES]) -> bool {
 mod tests {
     use super::*;
     use crate::config::layout::Input;
+    use crate::game::offsets::SIL_KEYMAP_LOW_LEN;
 
     /// muOS on the RG35XX-SP: ESC and the volume keys sit below the gamepad codes.
     const MUOS_MAP: &str = "19000000010000000100000000010000,Deeplay-keys,a:b3,b:b4,x:b6,y:b5,\

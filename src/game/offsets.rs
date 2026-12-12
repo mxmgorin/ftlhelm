@@ -551,6 +551,23 @@ pub const SILJOY_PRODUCT: usize = 12;
 pub const SILJOY_NUM_BUTTONS: usize = 656;
 pub const SILJOY_KEYMAP_LOW: usize = 664;
 pub const SILJOY_KEYMAP_HIGH: usize = 696;
+pub const BTN_JOYSTICK: u16 = 0x120;
+pub const BTN_TRIGGER_HAPPY: u16 = 0x2c0;
+/// SIL's key tables: raw buttons for the codes from BTN_JOYSTICK, then from BTN_TRIGGER_HAPPY.
+pub const SIL_KEYMAP_LOW_LEN: u16 = 32;
+pub const SIL_KEYMAP_HIGH_LEN: u16 = 40;
+
+/// SIL's keymap slot of key code `code`; None for a code outside its button windows.
+pub fn keymap_slot(code: u16) -> Option<usize> {
+    if (BTN_JOYSTICK..BTN_JOYSTICK + SIL_KEYMAP_LOW_LEN).contains(&code) {
+        Some(SILJOY_KEYMAP_LOW + (code - BTN_JOYSTICK) as usize)
+    } else if (BTN_TRIGGER_HAPPY..BTN_TRIGGER_HAPPY + SIL_KEYMAP_HIGH_LEN).contains(&code) {
+        Some(SILJOY_KEYMAP_HIGH + (code - BTN_TRIGGER_HAPPY) as usize)
+    } else {
+        None
+    }
+}
+
 pub const EVDEV_INFO_SIZE: usize = 408;
 /// The device's name, NUL-terminated.
 pub const EVDEV_NAME: usize = 37;
