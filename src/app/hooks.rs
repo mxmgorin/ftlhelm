@@ -1,4 +1,4 @@
-//! Load-time setup and the hooks:
+//! The hooks and their placing:
 //! - CApp::OnLoop runs the layer once a frame, and installs the crash report on the first;
 //! - MouseControl::OnRender draws the overlay around the game's pointer;
 //!   CSurface::GL_BlitPixelImage draws the plain pointer larger on a small screen, or not
@@ -18,32 +18,22 @@
 //! - the PLT calls to snd_pcm_open and snd_pcm_recover restart a failed sound stream.
 
 use std::ffi::{CStr, c_char, c_int, c_void};
-use std::path::Path;
 use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use super::layer::with_layer;
-use crate::config::layout::DEFAULT_LAYOUT;
-use crate::config::settings::layout_path;
 use crate::game::actions::shift_held;
-use crate::game::api::{self, Api, FontData, GlColor, Point, Ptr, SYMBOLS, api};
+use crate::game::api::{Api, FontData, GlColor, Point, Ptr};
 use crate::game::mem::Obj;
-use crate::game::offsets::{MOUSE_INVALID_POINTER, MOUSE_VALID_POINTER, build_by_id, install_layout};
-use crate::game::patches::{accept_buttons_only_pads, query_all_touch_devices, redirect_step_cap};
+use crate::game::offsets::{MOUSE_INVALID_POINTER, MOUSE_VALID_POINTER};
+use crate::game::patches::query_all_touch_devices;
+use crate::game::state;
 use crate::game::string::GameString;
-use crate::game::{hotkey_screen, sound, state};
-use crate::input::touch::{self, TouchPhase};
+use crate::input::touch::TouchPhase;
 use crate::input::zones::record_button;
 use crate::sys::crash::{self, Phase};
-use crate::sys::elf::Exe;
-use crate::sys::patch::{Orig, OrigSlot, hook, mapped_executable};
-use crate::sys::util::{line_buffer_stdout, log, now_s, open_log_file};
-use crate::ui::{badge, hud, ipad_art, shrink, text, zoom};
-
-const DEBUG_ENV: &str = "FTLHELM_DEBUG";
-const LOG_ENV: &str = "FTLHELM_LOG";
-const VERSION: &str = env!("CARGO_PKG_VERSION");
-/// Git revision of the build.
-const REV: &str = env!("FTLHELM_REV");
+use crate::sys::patch::{Orig, OrigSlot, hook};
+use crate::sys::util::now_s;
+use crate::ui::{badge, hud, ipad_art, text, zoom};
 
 /// push %rbp; push %rbx; mov %rdi,%rbx
 const ONLOOP_PROLOGUE: [u8; 5] = [0x55, 0x53, 0x48, 0x89, 0xfb];
@@ -116,54 +106,7 @@ extern "C" fn onloop_hook(app: Ptr) {
     let t = now_s();
     let fps_on = with_layer(|l| {
         let _phase = crash::enter(Phase::OnLoop);
-        let frame = l.clock.tick(t);
-        let fps_on = l.fps.frame(t, l.cfg.fps_log);
-        if frame.count == 1 {
-            log!("first OnLoop");
-            sound::report();
-            if l.touch.hooked {
-                touch::report();
-            }
-            crash::install(api().onloop);
-        }
-        l.poll_files(t);
-        l.update_hud();
-        l.update_ipad_art();
-        l.update_banner_art();
-        if let Some(options) = state::open_options() {
-            hotkey_screen::release_stray_waits(options);
-        }
-        text::keep_boxes_to(l.zoom.span);
-        text::update(l.cfg.text_scale, state::app(), l.zoom.target);
-        shrink::configure(l.cfg.frame_filter);
-        l.run_queued_clicks();
-        l.run_volley();
-        l.sync_cursor();
-        l.build_zones();
-        if l.cfg.focus_first {
-            l.focus_first_on_open();
-            l.keep_focus();
-        }
-        l.update_beam();
-        l.poll_commands();
-        l.follow_text_input();
-        l.apply_touch(t);
-        let pad = l.poll_pad(frame.dt);
-        l.apply_pad(pad, t, frame.dt);
-        l.run_volley();
-        l.update_zoom(frame.dt);
-        if l.debug && frame.beat {
-            log!(
-                "{} frames, pad {}, cursor {},{}, depth {}",
-                frame.count,
-                l.pad.index.unwrap_or(-1),
-                l.cursor.last_x,
-                l.cursor.last_y,
-                l.bind.depth()
-            );
-        }
-        l.fps_count_layer(fps_on.then_some(t));
-        fps_on
+        l.run_frame(t)
     })
     .unwrap_or(false);
     let game_t = fps_on.then(now_s);
@@ -565,61 +508,20 @@ fn place_hooks(a: &Api) -> [bool; FEATURES] {
     on
 }
 
-/// Runs at load: resolves the game, places the hooks and reads the files. Stays inactive in
-/// a process that is not the game.
-pub extern "C" fn init() {
-    let debug = std::env::var_os(DEBUG_ENV).is_some();
-    let Some(exe) = Exe::open() else {
-        log!("cannot open the executable");
-        return;
-    };
-    // One pass over the symbol table for the game's API and the sound recovery.
-    let wanted: Vec<&str> = SYMBOLS.iter().chain(sound::SYMBOLS).copied().collect();
-    let found = exe.symbols(&wanted);
-    let (addrs, sound_addrs) = found.split_at(SYMBOLS.len());
-    if addrs.iter().all(|&a| a == 0) {
-        // Not the game but a launcher or a tool it runs: stay silent.
-        if debug {
-            log!("not FTL, inactive");
-        }
-        return;
-    }
-    if let Some(path) = std::env::var_os(LOG_ENV) {
-        open_log_file(Path::new(&path));
-    }
-    log!("ftlhelm {VERSION} ({REV})");
-    let missing: Vec<_> = SYMBOLS.iter().zip(addrs).filter(|&(_, &a)| a == 0).map(|(n, _)| *n).collect();
-    if !missing.is_empty() {
-        for name in missing {
-            log!("symbol missing: {name}");
-        }
-        log!("unknown build, inactive");
-        return;
-    }
-    let id = exe.build_id().unwrap_or_default();
-    let Some(build) = build_by_id(&id) else {
-        let hex: String = id.iter().map(|b| format!("{b:02x}")).collect();
-        log!("build id {hex}: unknown build, inactive");
-        return;
-    };
-    crash::log_panics();
-    install_layout(&build.layout);
-    // SAFETY: every symbol resolved in this FTL build, in SYMBOLS order.
-    api::install(unsafe { Api::from_addresses(addrs) });
-    let a = api();
-    if !mapped_executable(a.onloop) {
-        log!("game not mapped in this process, inactive");
-        return;
-    }
-    line_buffer_stdout();
-    // The engine drops joystick events while the X window lacks focus.
-    // SAFETY: the engine's joystick switch.
-    unsafe { (a.joy_enable_unfocused)(1) };
+/// The hooks in place: each feature's name and whether it is in, and whether touches reach
+/// the layer.
+pub struct Placed {
+    pub parts: Vec<(&'static str, bool)>,
+    pub touch: bool,
+}
+
+/// Hooks CApp::OnLoop, then HOOKS, and tells the parts of the layer the hooks serve what is
+/// in; None when OnLoop cannot be hooked.
+pub fn place_all(a: &Api) -> Option<Placed> {
     let onloop = typed!(ONLOOP_ORIG, onloop_hook);
     // SAFETY: as in `place`.
     if !unsafe { hook("OnLoop", a.onloop, onloop.at as usize, &ONLOOP_PROLOGUE, onloop.orig) } {
-        log!("inactive");
-        return;
+        return None;
     }
     let on = place_hooks(a);
     let feature = |f: Feature| on[f as usize];
@@ -629,25 +531,7 @@ pub extern "C" fn init() {
     hud::set_left_hooked(feature(Feature::HudLeft));
     badge::set_pause_hooked(feature(Feature::PauseBanner));
     ipad_art::set_hooked(feature(Feature::IpadArt));
-    let step_cap = redirect_step_cap(a.fps_loop);
-    let pad_scan = accept_buttons_only_pads(a.scan_joystick);
-    let sound_recovery = sound::install(&exe, sound_addrs);
-    let mut parts: Vec<(&str, bool)> = FEATURE_NAMES.into_iter().zip(on).collect();
+    let mut parts: Vec<(&'static str, bool)> = FEATURE_NAMES.into_iter().zip(on).collect();
     parts.insert(Feature::Touch as usize + 1, ("touch scan", touch_scan));
-    parts.extend([("step cap", step_cap.is_some()), ("pad scan", pad_scan), ("sound recovery", sound_recovery)]);
-    let parts: Vec<String> =
-        parts.iter().map(|(name, on)| format!("{name} {}", if *on { "on" } else { "off" })).collect();
-    log!("active on {}: {}", build.name, parts.join(", "));
-    with_layer(|l| {
-        l.debug = debug;
-        l.touch.hooked = touch;
-        l.actions.step_cap = step_cap;
-        // SAFETY: the float redirect_step_cap placed, holding the game's cap.
-        l.actions.step_cap_normal = step_cap.map_or(0.0, |c| unsafe { (c as *const f32).read() });
-        l.files.path = layout_path();
-        l.load_layout(DEFAULT_LAYOUT, "built-in default");
-        l.poll_files(now_s());
-        l.pad.load_sdl_map();
-        l.cmd = crate::debug::commands::Commands::open();
-    });
+    Some(Placed { parts, touch })
 }

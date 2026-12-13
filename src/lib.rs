@@ -37,4 +37,4 @@ mod ui;
 #[cfg(not(test))]
 #[used]
 #[unsafe(link_section = ".init_array")]
-static INIT: extern "C" fn() = app::hooks::init;
+static INIT: extern "C" fn() = app::init::init;
