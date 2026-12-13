@@ -5,6 +5,7 @@ pub mod fake;
 pub mod hotkey_screen;
 pub mod mem;
 pub mod offsets;
+pub mod patches;
 pub mod sound;
 pub mod state;
 pub mod string;

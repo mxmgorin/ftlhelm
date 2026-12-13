@@ -12,7 +12,7 @@ use std::ops::Range;
 use std::sync::OnceLock;
 use std::sync::atomic::{AtomicBool, AtomicU8, Ordering, compiler_fence};
 
-use super::hook::mapping_of;
+use super::patch::mapping_of;
 use super::util::{log, log_unlocked};
 
 /// The handler's stack: room for the report's formatting over the kernel's signal frame.
