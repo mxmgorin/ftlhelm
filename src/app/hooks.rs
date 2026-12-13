@@ -35,7 +35,7 @@ use crate::input::touch::{self, TouchPhase};
 use crate::input::zones::record_button;
 use crate::sys::crash::{self, Phase};
 use crate::sys::elf::Exe;
-use crate::sys::patch::{hook, mapped_executable};
+use crate::sys::patch::{Orig, OrigSlot, hook, mapped_executable};
 use crate::sys::util::{line_buffer_stdout, log, now_s, open_log_file};
 use crate::ui::{badge, hud, ipad_art, shrink, text, zoom};
 
@@ -86,23 +86,23 @@ const POINTER_TOOLTIP_DROP: i32 = 22;
 const TOUCH_STUB_PROLOGUE: [u8; 5] = [0xf3, 0xc3, 0x66, 0x66, 0x66];
 
 /// Entries that run the hooked functions' original code.
-static ONLOOP_ORIG: AtomicUsize = AtomicUsize::new(0);
-static MOUSE_RENDER_ORIG: AtomicUsize = AtomicUsize::new(0);
-static GET_SHIFT_ORIG: AtomicUsize = AtomicUsize::new(0);
-static BUTTON_MOVE_ORIG: AtomicUsize = AtomicUsize::new(0);
-static FONT_DATA_ORIG: AtomicUsize = AtomicUsize::new(0);
-static CHOICE_RENDER_ORIG: AtomicUsize = AtomicUsize::new(0);
-static RENDER_PAUSE_ORIG: AtomicUsize = AtomicUsize::new(0);
-static MEASURE_TOOLTIP_ORIG: AtomicUsize = AtomicUsize::new(0);
-static CHOICE_MOUSE_MOVE_ORIG: AtomicUsize = AtomicUsize::new(0);
-static FRAME_DRAW_ORIG: AtomicUsize = AtomicUsize::new(0);
-static BLIT_FRAME_ORIG: AtomicUsize = AtomicUsize::new(0);
-static BLIT_PIXEL_ORIG: AtomicUsize = AtomicUsize::new(0);
-static RENDER_TOOLTIP_ORIG: AtomicUsize = AtomicUsize::new(0);
-static CREW_BOX_ORIG: AtomicUsize = AtomicUsize::new(0);
-static STATUS_MOUSE_ORIG: AtomicUsize = AtomicUsize::new(0);
-static CREW_RENDER_ORIG: AtomicUsize = AtomicUsize::new(0);
-static IMAGE_ID_ORIG: AtomicUsize = AtomicUsize::new(0);
+static ONLOOP_ORIG: Orig<unsafe extern "C" fn(Ptr)> = Orig::new();
+static MOUSE_RENDER_ORIG: Orig<unsafe extern "C" fn(Ptr)> = Orig::new();
+static GET_SHIFT_ORIG: Orig<unsafe extern "C" fn() -> bool> = Orig::new();
+static BUTTON_MOVE_ORIG: Orig<unsafe extern "C" fn(Ptr, i32, i32, bool)> = Orig::new();
+static FONT_DATA_ORIG: Orig<unsafe extern "C" fn(Ptr, c_int, bool) -> *const FontData> = Orig::new();
+static CHOICE_RENDER_ORIG: Orig<unsafe extern "C" fn(Ptr)> = Orig::new();
+static RENDER_PAUSE_ORIG: Orig<unsafe extern "C" fn(Ptr)> = Orig::new();
+static MEASURE_TOOLTIP_ORIG: Orig<unsafe extern "C" fn(Ptr, c_int) -> Point> = Orig::new();
+static CHOICE_MOUSE_MOVE_ORIG: Orig<unsafe extern "C" fn(Ptr, c_int, c_int)> = Orig::new();
+static FRAME_DRAW_ORIG: Orig<unsafe extern "C" fn(Ptr, c_int, c_int)> = Orig::new();
+static BLIT_FRAME_ORIG: Orig<unsafe extern "C" fn(Ptr, f32, f32, bool)> = Orig::new();
+static BLIT_PIXEL_ORIG: Orig<unsafe extern "C" fn(Ptr, f32, f32, f32, f32, f32, GlColor, bool)> = Orig::new();
+static RENDER_TOOLTIP_ORIG: Orig<unsafe extern "C" fn(Ptr, Point, bool)> = Orig::new();
+static CREW_BOX_ORIG: Orig<unsafe extern "C" fn(Ptr, Point, Ptr, c_int)> = Orig::new();
+static STATUS_MOUSE_ORIG: Orig<unsafe extern "C" fn(Ptr, c_int, c_int)> = Orig::new();
+static CREW_RENDER_ORIG: Orig<unsafe extern "C" fn(Ptr)> = Orig::new();
+static IMAGE_ID_ORIG: Orig<unsafe extern "C" fn(Ptr, *const Ptr) -> Ptr> = Orig::new();
 /// The plain pointer's textures while the game draws its pointer, else 0.
 static POINTERS: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
 static POINTER_HIDDEN: AtomicBool = AtomicBool::new(false);
@@ -110,15 +110,6 @@ static POINTER_HIDDEN: AtomicBool = AtomicBool::new(false);
 static POINTER_SCALE: AtomicU32 = AtomicU32::new(0);
 /// Whether MouseControl::RenderTooltip is hooked; the pointer grows only then.
 static POINTER_TOOLTIP: AtomicBool = AtomicBool::new(false);
-
-/// The original of a hooked `extern "C"` function of type F.
-/// # Safety
-/// `slot` must hold an entry hook() returned for a function of type F.
-unsafe fn orig<F: Copy>(slot: &AtomicUsize) -> F {
-    let addr = slot.load(Ordering::Relaxed);
-    // SAFETY: the caller names the type of the function whose entry the slot holds.
-    unsafe { std::mem::transmute_copy::<usize, F>(&addr) }
-}
 
 extern "C" fn onloop_hook(app: Ptr) {
     state::set_app(app);
@@ -177,7 +168,7 @@ extern "C" fn onloop_hook(app: Ptr) {
     .unwrap_or(false);
     let game_t = fps_on.then(now_s);
     // SAFETY: the original CApp::OnLoop, called with the CApp it was given.
-    unsafe { orig::<extern "C" fn(Ptr)>(&ONLOOP_ORIG)(app) };
+    unsafe { ONLOOP_ORIG.get()(app) };
     if let Some(t0) = game_t {
         with_layer(|l| l.fps.add_game(now_s() - t0));
     }
@@ -203,7 +194,7 @@ extern "C" fn mouse_render_hook(this: Ptr) {
         POINTER_SCALE.store(scale.to_bits(), Ordering::Relaxed);
         let _tooltip = text::TooltipScope::enter();
         // SAFETY: the original MouseControl::OnRender on its own object.
-        unsafe { orig::<extern "C" fn(Ptr)>(&MOUSE_RENDER_ORIG)(this) };
+        unsafe { MOUSE_RENDER_ORIG.get()(this) };
         for slot in &POINTERS {
             slot.store(0, Ordering::Relaxed);
         }
@@ -218,7 +209,7 @@ extern "C" fn mouse_render_hook(this: Ptr) {
 
 extern "C" fn font_data_hook(this: Ptr, id: c_int, flag: bool) -> *const FontData {
     // SAFETY: the original ResourceControl::GetFontData with its own arguments.
-    let found = unsafe { orig::<extern "C" fn(Ptr, c_int, bool) -> *const FontData>(&FONT_DATA_ORIG)(this, id, flag) };
+    let found = unsafe { FONT_DATA_ORIG.get()(this, id, flag) };
     text::font_for(id, found)
 }
 
@@ -227,30 +218,30 @@ extern "C" fn render_pause_hook(this: Ptr) {
         return;
     }
     // SAFETY: the original CommandGui::RenderPause on its own object.
-    unsafe { orig::<extern "C" fn(Ptr)>(&RENDER_PAUSE_ORIG)(this) };
+    unsafe { RENDER_PAUSE_ORIG.get()(this) };
 }
 
 extern "C" fn choice_render_hook(this: Ptr) {
     let _event = text::BoxRender::enter(this as usize);
     // SAFETY: the original ChoiceBox::OnRender on its own object.
-    unsafe { orig::<extern "C" fn(Ptr)>(&CHOICE_RENDER_ORIG)(this) };
+    unsafe { CHOICE_RENDER_ORIG.get()(this) };
 }
 
 extern "C" fn frame_draw_hook(this: Ptr, x: c_int, y: c_int) {
     text::frame_drawn(this as usize, x, y);
     // SAFETY: the original WindowFrame::Draw with its own arguments.
-    unsafe { orig::<extern "C" fn(Ptr, c_int, c_int)>(&FRAME_DRAW_ORIG)(this, x, y) };
+    unsafe { FRAME_DRAW_ORIG.get()(this, x, y) };
 }
 
 extern "C" fn choice_mouse_move_hook(this: Ptr, x: c_int, y: c_int) {
     let (x, y) = text::box_zoom(this as usize).map_or((x, y), |z| z.to_layout(x, y));
     // SAFETY: the original ChoiceBox::MouseMove on its own object, at a position in its layout.
-    unsafe { orig::<extern "C" fn(Ptr, c_int, c_int)>(&CHOICE_MOUSE_MOVE_ORIG)(this, x, y) };
+    unsafe { CHOICE_MOUSE_MOVE_ORIG.get()(this, x, y) };
 }
 
 extern "C" fn measure_tooltip_hook(this: Ptr, width: c_int) -> Point {
     // SAFETY: the original MouseControl::MeasureTooltip with its own arguments.
-    text::measure_tooltip(|| unsafe { orig::<extern "C" fn(Ptr, c_int) -> Point>(&MEASURE_TOOLTIP_ORIG)(this, width) })
+    text::measure_tooltip(|| unsafe { MEASURE_TOOLTIP_ORIG.get()(this, width) })
 }
 
 extern "C" fn blit_pixel_hook(tex: Ptr, x: f32, y: f32, w: f32, h: f32, turn: f32, color: GlColor, mirror: bool) {
@@ -261,18 +252,7 @@ extern "C" fn blit_pixel_hook(tex: Ptr, x: f32, y: f32, w: f32, h: f32, turn: f3
     // The plain pointer's tip is its image's corner, so it stays put as the image grows.
     let k = if pointer { f32::from_bits(POINTER_SCALE.load(Ordering::Relaxed)) } else { 1.0 };
     // SAFETY: the original CSurface::GL_BlitPixelImage with its own arguments.
-    unsafe {
-        orig::<extern "C" fn(Ptr, f32, f32, f32, f32, f32, GlColor, bool)>(&BLIT_PIXEL_ORIG)(
-            tex,
-            x,
-            y,
-            w * k,
-            h * k,
-            turn,
-            color,
-            mirror,
-        )
-    };
+    unsafe { BLIT_PIXEL_ORIG.get()(tex, x, y, w * k, h * k, turn, color, mirror) };
 }
 
 extern "C" fn render_tooltip_hook(this: Ptr, at: Point, fixed: bool) {
@@ -286,23 +266,23 @@ extern "C" fn render_tooltip_hook(this: Ptr, at: Point, fixed: bool) {
         at
     };
     // SAFETY: the original MouseControl::RenderTooltip on its own object.
-    unsafe { orig::<extern "C" fn(Ptr, Point, bool)>(&RENDER_TOOLTIP_ORIG)(this, at, fixed) };
+    unsafe { RENDER_TOOLTIP_ORIG.get()(this, at, fixed) };
 }
 
 extern "C" fn crew_box_hook(this: Ptr, at: Point, crew: Ptr, number: c_int) {
     let at = Point { x: at.x + hud::left_shift(), ..at };
     // SAFETY: the original CrewBox constructor on its own object.
-    unsafe { orig::<extern "C" fn(Ptr, Point, Ptr, c_int)>(&CREW_BOX_ORIG)(this, at, crew, number) };
+    unsafe { CREW_BOX_ORIG.get()(this, at, crew, number) };
 }
 
 extern "C" fn status_mouse_hook(this: Ptr, x: c_int, y: c_int) {
     // SAFETY: the original ShipStatus::OnMouseMove on its own object, at a position in its layout.
-    unsafe { orig::<extern "C" fn(Ptr, c_int, c_int)>(&STATUS_MOUSE_ORIG)(this, x - hud::left_shift(), y) };
+    unsafe { STATUS_MOUSE_ORIG.get()(this, x - hud::left_shift(), y) };
 }
 
 extern "C" fn crew_render_hook(this: Ptr) {
     // SAFETY: the original CrewControl::OnRender on its own object.
-    let render = || unsafe { orig::<extern "C" fn(Ptr)>(&CREW_RENDER_ORIG)(this) };
+    let render = || unsafe { CREW_RENDER_ORIG.get()(this) };
     // SAFETY: the game passes its CrewControl as `this`.
     match unsafe { Obj::from_ptr(this as *const c_void) } {
         Some(crew) => hud::render_crew_control(crew, render),
@@ -312,8 +292,7 @@ extern "C" fn crew_render_hook(this: Ptr) {
 
 extern "C" fn image_id_hook(resources: Ptr, name: *const Ptr) -> Ptr {
     // SAFETY: the original ResourceControl::GetImageId on its own object and a std::string.
-    let lookup =
-        |name: *const Ptr| unsafe { orig::<extern "C" fn(Ptr, *const Ptr) -> Ptr>(&IMAGE_ID_ORIG)(resources, name) };
+    let lookup = |name: *const Ptr| unsafe { IMAGE_ID_ORIG.get()(resources, name) };
     // SAFETY: the game passes a constructed std::string, whose characters end with a NUL.
     let swap = ipad_art::swapped(unsafe { CStr::from_ptr(*name as *const c_char) });
     let texture = swap.map_or(std::ptr::null_mut(), |ipad| lookup(GameString::new(&ipad).as_ptr()));
@@ -323,13 +302,13 @@ extern "C" fn image_id_hook(resources: Ptr, name: *const Ptr) -> Ptr {
 extern "C" fn blit_frame_hook(fb: Ptr, w: f32, h: f32, smooth: bool) {
     zoom::blit_frame(w, h, smooth, |smooth| {
         // SAFETY: the original CSurface::GL_BlitFrameBuffer with its own frame buffer and size.
-        unsafe { orig::<extern "C" fn(Ptr, f32, f32, bool)>(&BLIT_FRAME_ORIG)(fb, w, h, smooth) }
+        unsafe { BLIT_FRAME_ORIG.get()(fb, w, h, smooth) }
     });
 }
 
 extern "C" fn get_shift_hook() -> bool {
     // SAFETY: the original CEvent::GetShiftState.
-    shift_held() || unsafe { orig::<extern "C" fn() -> bool>(&GET_SHIFT_ORIG)() }
+    shift_held() || unsafe { GET_SHIFT_ORIG.get()() }
 }
 
 extern "C" fn touch_down_hook(_app: Ptr, id: c_int, x: c_int, y: c_int) {
@@ -355,7 +334,7 @@ extern "C" fn button_move_hook(this: Ptr, x: i32, y: i32, silent: bool) {
         record_button(button);
     }
     // SAFETY: the original GenericButton::MouseMove with its own arguments.
-    unsafe { orig::<extern "C" fn(Ptr, i32, i32, bool)>(&BUTTON_MOVE_ORIG)(this, x, y, silent) };
+    unsafe { BUTTON_MOVE_ORIG.get()(this, x, y, silent) };
 }
 
 /// What a run of hooks gives the layer; a feature works only with all of its hooks in.
@@ -398,16 +377,28 @@ const NEEDS: [(Feature, Feature); 3] = [
     (Feature::PauseBanner, Feature::Overlay),
 ];
 
-/// A function the layer hooks: its feature and name, its address in the API, the
-/// replacement, the prologue it must start with, and the slot for the entry that runs the
-/// original; none for a stub whose original never runs.
+/// A function the layer hooks: its feature and name, its address in the API, the prologue it
+/// must start with, and its replacement.
 struct Hook {
     feature: Feature,
     name: &'static str,
     func: fn(&Api) -> usize,
-    repl: *const (),
     prologue: &'static [u8],
-    orig: Option<&'static AtomicUsize>,
+    repl: Repl,
+}
+
+/// A replacement, and the slot for the entry that runs the original; none for a stub whose
+/// original never runs.
+struct Repl {
+    at: *const (),
+    orig: Option<OrigSlot>,
+}
+
+/// The Repl `repl` makes with its original kept in `orig`, whose type `repl` must have.
+macro_rules! typed {
+    ($orig:ident, $repl:ident) => {
+        Repl { at: $orig.typed_repl($repl) as *const (), orig: Some($orig.slot()) }
+    };
 }
 
 /// The hooks placed after CApp::OnLoop, in order; a feature's are tried until one fails.
@@ -416,175 +407,151 @@ const HOOKS: &[Hook] = &[
         feature: Feature::Overlay,
         name: "MouseControl::OnRender",
         func: |a| a.mouse_render,
-        repl: mouse_render_hook as *const (),
         prologue: &MOUSE_RENDER_PROLOGUE,
-        orig: Some(&MOUSE_RENDER_ORIG),
+        repl: typed!(MOUSE_RENDER_ORIG, mouse_render_hook),
     },
     Hook {
         feature: Feature::Shift,
         name: "GetShiftState",
         func: |a| a.get_shift,
-        repl: get_shift_hook as *const (),
         prologue: &GET_SHIFT_PROLOGUE,
-        orig: Some(&GET_SHIFT_ORIG),
+        repl: typed!(GET_SHIFT_ORIG, get_shift_hook),
     },
     Hook {
         feature: Feature::Buttons,
         name: "GenericButton::MouseMove",
         func: |a| a.button_move,
-        repl: button_move_hook as *const (),
         prologue: &BUTTON_MOVE_PROLOGUE,
-        orig: Some(&BUTTON_MOVE_ORIG),
+        repl: typed!(BUTTON_MOVE_ORIG, button_move_hook),
     },
     Hook {
         feature: Feature::Touch,
         name: "CApp::OnTouchDown",
         func: |a| a.touch_down,
-        repl: touch_down_hook as *const (),
         prologue: &TOUCH_STUB_PROLOGUE,
-        orig: None,
+        repl: Repl { at: touch_down_hook as *const (), orig: None },
     },
     Hook {
         feature: Feature::Touch,
         name: "CApp::OnTouchMove",
         func: |a| a.touch_move,
-        repl: touch_move_hook as *const (),
         prologue: &TOUCH_STUB_PROLOGUE,
-        orig: None,
+        repl: Repl { at: touch_move_hook as *const (), orig: None },
     },
     Hook {
         feature: Feature::Touch,
         name: "CApp::OnTouchUp",
         func: |a| a.touch_up,
-        repl: touch_up_hook as *const (),
         prologue: &TOUCH_STUB_PROLOGUE,
-        orig: None,
+        repl: Repl { at: touch_up_hook as *const (), orig: None },
     },
     Hook {
         feature: Feature::Touch,
         name: "CApp::OnTouchCancel",
         func: |a| a.touch_cancel,
-        repl: touch_cancel_hook as *const (),
         prologue: &TOUCH_STUB_PROLOGUE,
-        orig: None,
+        repl: Repl { at: touch_cancel_hook as *const (), orig: None },
     },
     // The pointer hook goes in first: a box drawn scaled must also hit-test scaled.
     Hook {
         feature: Feature::EventText,
         name: "ChoiceBox::MouseMove",
         func: |a| a.choice_mouse_move,
-        repl: choice_mouse_move_hook as *const (),
         prologue: &CHOICE_MOUSE_MOVE_PROLOGUE,
-        orig: Some(&CHOICE_MOUSE_MOVE_ORIG),
+        repl: typed!(CHOICE_MOUSE_MOVE_ORIG, choice_mouse_move_hook),
     },
     Hook {
         feature: Feature::EventText,
         name: "ChoiceBox::OnRender",
         func: |a| a.choice_render,
-        repl: choice_render_hook as *const (),
         prologue: &CHOICE_RENDER_PROLOGUE,
-        orig: Some(&CHOICE_RENDER_ORIG),
+        repl: typed!(CHOICE_RENDER_ORIG, choice_render_hook),
     },
     Hook {
         feature: Feature::EventText,
         name: "WindowFrame::Draw",
         func: |a| a.frame_draw,
-        repl: frame_draw_hook as *const (),
         prologue: &FRAME_DRAW_PROLOGUE,
-        orig: Some(&FRAME_DRAW_ORIG),
+        repl: typed!(FRAME_DRAW_ORIG, frame_draw_hook),
     },
     // The measure hook goes in first: a tooltip drawn scaled must be measured scaled.
     Hook {
         feature: Feature::TooltipText,
         name: "MouseControl::MeasureTooltip",
         func: |a| a.measure_tooltip,
-        repl: measure_tooltip_hook as *const (),
         prologue: &MEASURE_TOOLTIP_PROLOGUE,
-        orig: Some(&MEASURE_TOOLTIP_ORIG),
+        repl: typed!(MEASURE_TOOLTIP_ORIG, measure_tooltip_hook),
     },
     Hook {
         feature: Feature::TooltipText,
         name: "GetFontData",
         func: |a| a.font_data,
-        repl: font_data_hook as *const (),
         prologue: &FONT_DATA_PROLOGUE,
-        orig: Some(&FONT_DATA_ORIG),
+        repl: typed!(FONT_DATA_ORIG, font_data_hook),
     },
     Hook {
         feature: Feature::Zoom,
         name: "CSurface::GL_BlitFrameBuffer",
         func: |a| a.blit_frame,
-        repl: blit_frame_hook as *const (),
         prologue: &BLIT_FRAME_PROLOGUE,
-        orig: Some(&BLIT_FRAME_ORIG),
+        repl: typed!(BLIT_FRAME_ORIG, blit_frame_hook),
     },
     Hook {
         feature: Feature::Pointer,
         name: "CSurface::GL_BlitPixelImage",
         func: |a| a.blit_pixel,
-        repl: blit_pixel_hook as *const (),
         prologue: &BLIT_PIXEL_PROLOGUE,
-        orig: Some(&BLIT_PIXEL_ORIG),
+        repl: typed!(BLIT_PIXEL_ORIG, blit_pixel_hook),
     },
     Hook {
         feature: Feature::PointerTooltip,
         name: "MouseControl::RenderTooltip",
         func: |a| a.render_tooltip,
-        repl: render_tooltip_hook as *const (),
         prologue: &RENDER_TOOLTIP_PROLOGUE,
-        orig: Some(&RENDER_TOOLTIP_ORIG),
+        repl: typed!(RENDER_TOOLTIP_ORIG, render_tooltip_hook),
     },
     Hook {
         feature: Feature::HudLeft,
         name: "CrewBox::CrewBox",
         func: |a| a.crew_box_ctor,
-        repl: crew_box_hook as *const (),
         prologue: &CREW_BOX_PROLOGUE,
-        orig: Some(&CREW_BOX_ORIG),
+        repl: typed!(CREW_BOX_ORIG, crew_box_hook),
     },
     Hook {
         feature: Feature::HudLeft,
         name: "ShipStatus::OnMouseMove",
         func: |a| a.status_mouse_move,
-        repl: status_mouse_hook as *const (),
         prologue: &STATUS_MOUSE_PROLOGUE,
-        orig: Some(&STATUS_MOUSE_ORIG),
+        repl: typed!(STATUS_MOUSE_ORIG, status_mouse_hook),
     },
     Hook {
         feature: Feature::HudLeft,
         name: "CrewControl::OnRender",
         func: |a| a.crew_render,
-        repl: crew_render_hook as *const (),
         prologue: &CREW_RENDER_PROLOGUE,
-        orig: Some(&CREW_RENDER_ORIG),
+        repl: typed!(CREW_RENDER_ORIG, crew_render_hook),
     },
     Hook {
         feature: Feature::PauseBanner,
         name: "CommandGui::RenderPause",
         func: |a| a.render_pause,
-        repl: render_pause_hook as *const (),
         prologue: &RENDER_PAUSE_PROLOGUE,
-        orig: Some(&RENDER_PAUSE_ORIG),
+        repl: typed!(RENDER_PAUSE_ORIG, render_pause_hook),
     },
     Hook {
         feature: Feature::IpadArt,
         name: "ResourceControl::GetImageId",
         func: |a| a.image_id as usize,
-        repl: image_id_hook as *const (),
         prologue: &IMAGE_ID_PROLOGUE,
-        orig: Some(&IMAGE_ID_ORIG),
+        repl: typed!(IMAGE_ID_ORIG, image_id_hook),
     },
 ];
 
 /// Places `h` on the game; false when it cannot be.
 fn place(h: &Hook, a: &Api) -> bool {
-    let Some(entry) = hook(h.name, (h.func)(a), h.repl as usize, h.prologue) else {
-        return false;
-    };
-    if let Some(slot) = h.orig {
-        slot.store(entry, Ordering::Relaxed);
-    }
-    true
+    // SAFETY: the API resolved the game's function, which no thread runs during load, and the
+    // table pairs it with a replacement and an Orig of its type.
+    unsafe { hook(h.name, (h.func)(a), h.repl.at as usize, h.prologue, h.repl.orig) }
 }
 
 /// Places HOOKS on the game; returns which features are in, in Feature order.
@@ -648,11 +615,12 @@ pub extern "C" fn init() {
     // The engine drops joystick events while the X window lacks focus.
     // SAFETY: the engine's joystick switch.
     unsafe { (a.joy_enable_unfocused)(1) };
-    let Some(onloop) = hook("OnLoop", a.onloop, onloop_hook as *const () as usize, &ONLOOP_PROLOGUE) else {
+    let onloop = typed!(ONLOOP_ORIG, onloop_hook);
+    // SAFETY: as in `place`.
+    if !unsafe { hook("OnLoop", a.onloop, onloop.at as usize, &ONLOOP_PROLOGUE, onloop.orig) } {
         log!("inactive");
         return;
-    };
-    ONLOOP_ORIG.store(onloop, Ordering::Relaxed);
+    }
     let on = place_hooks(a);
     let feature = |f: Feature| on[f as usize];
     let touch = feature(Feature::Touch);

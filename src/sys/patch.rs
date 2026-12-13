@@ -1,8 +1,10 @@
 //! Code patches within rel32 reach of the executable: PLT slot redirection, inline hooks
 //! through a trampoline page, byte patches of the game's code, and a data page its code reads.
 
+use std::marker::PhantomData;
 use std::ops::Range;
 use std::sync::Mutex;
+use std::sync::atomic::{AtomicUsize, Ordering};
 
 use super::util::log;
 
@@ -216,28 +218,69 @@ pub fn take_data(near: usize, len: usize, align: usize) -> Option<usize> {
     take_near(&DATA, libc::PROT_READ | libc::PROT_WRITE, near, len, align)
 }
 
-/// Diverts the function at `func` to `repl` after checking its first bytes; returns an
-/// entry that runs the original, or None with the reason logged under `name`. The
-/// prologue must be whole instructions with no relative operands.
-pub fn hook(name: &str, func: usize, repl: usize, prologue: &[u8]) -> Option<usize> {
-    // SAFETY: func is a resolved function of the game; reading its prologue is in bounds.
+/// The entry that runs a hooked function's original code, as a function pointer of type F;
+/// empty until its hook is placed.
+pub struct Orig<F> {
+    entry: AtomicUsize,
+    function: PhantomData<F>,
+}
+
+/// Where `hook` keeps the entry of an Orig, of whatever type.
+#[derive(Clone, Copy)]
+pub struct OrigSlot(&'static AtomicUsize);
+
+impl<F: Copy> Orig<F> {
+    pub const fn new() -> Orig<F> {
+        const { assert!(size_of::<F>() == size_of::<usize>(), "an Orig holds a function pointer") };
+        Orig { entry: AtomicUsize::new(0), function: PhantomData }
+    }
+
+    /// `repl` unchanged: a replacement must have the original's type.
+    pub const fn typed_repl(&self, repl: F) -> F {
+        repl
+    }
+
+    pub const fn slot(&'static self) -> OrigSlot {
+        OrigSlot(&self.entry)
+    }
+
+    /// The original's entry, as F.
+    /// # Safety
+    /// The hook is placed: `hook` has filled the slot.
+    pub unsafe fn get(&self) -> F {
+        let addr = self.entry.load(Ordering::Relaxed);
+        // SAFETY: `hook` stored the entry of a function of type F, as the caller guarantees.
+        unsafe { std::mem::transmute_copy::<usize, F>(&addr) }
+    }
+}
+
+/// Diverts the function at `func` to `repl` after checking its first bytes, keeping an entry
+/// that runs the original in `orig`; false with the reason logged under `name`. The prologue
+/// must be whole instructions with no relative operands.
+/// # Safety
+/// `func` is a function no thread runs yet, of the type of `orig` and of `repl`.
+pub unsafe fn hook(name: &str, func: usize, repl: usize, prologue: &[u8], orig: Option<OrigSlot>) -> bool {
+    // SAFETY: func is a function the caller names; reading its prologue is in bounds.
     let current = unsafe { std::slice::from_raw_parts(func as *const u8, prologue.len()) };
     if prologue.len() < JMP_LEN || current != prologue {
         log!("{name}: prologue differs");
-        return None;
+        return false;
     }
     let Some(entry) = take_trampoline(func, FAR_JMP_LEN + prologue.len() + JMP_LEN, 1) else {
         log!("{name}: no trampoline room within reach");
-        return None;
+        return false;
     };
-    let orig = entry + FAR_JMP_LEN;
+    let original = entry + FAR_JMP_LEN;
     // SAFETY: the entry lies in the writable trampoline page and reaches func's body.
     unsafe {
         put_far_jmp(entry, repl);
-        std::ptr::copy_nonoverlapping(prologue.as_ptr(), orig as *mut u8, prologue.len());
-        put_jmp(orig + prologue.len(), func + prologue.len());
+        std::ptr::copy_nonoverlapping(prologue.as_ptr(), original as *mut u8, prologue.len());
+        put_jmp(original + prologue.len(), func + prologue.len());
     }
-    patch(name, func, &jmp_code(func, entry, prologue.len())).then_some(orig)
+    if let Some(OrigSlot(slot)) = orig {
+        slot.store(original, Ordering::Relaxed);
+    }
+    patch(name, func, &jmp_code(func, entry, prologue.len()))
 }
 
 #[cfg(test)]
@@ -278,6 +321,7 @@ mod tests {
 
     #[test]
     fn a_hook_runs_the_replacement_and_its_entry_runs_the_original() {
+        static ORIG: Orig<unsafe extern "C" fn() -> i32> = Orig::new();
         let mut code = vec![MOV_EAX_IMM32];
         code.extend_from_slice(&ORIGINAL_RESULT.to_le_bytes());
         code.push(RET);
@@ -300,10 +344,14 @@ mod tests {
         unsafe { std::ptr::copy_nonoverlapping(code.as_ptr(), page as *mut u8, code.len()) };
         assert!(protect(func, code.len(), libc::PROT_READ | libc::PROT_EXEC));
         assert_eq!(call(func), ORIGINAL_RESULT);
-        let orig =
-            hook("test", func, replacement as *const () as usize, &code[..PROLOGUE_LEN]).expect("the prologue matches");
+        let repl = ORIG.typed_repl(replacement) as *const () as usize;
+        // SAFETY: func holds an extern "C" fn() -> i32 no other thread runs.
+        let placed = unsafe { hook("test", func, repl, &code[..PROLOGUE_LEN], Some(ORIG.slot())) };
+        assert!(placed, "the prologue matches");
         assert_eq!(call(func), REPLACEMENT_RESULT);
-        assert_eq!(call(orig), ORIGINAL_RESULT);
-        assert_eq!(hook("test", func, replacement as *const () as usize, &code[..PROLOGUE_LEN]), None);
+        // SAFETY: the hook is placed.
+        assert_eq!(unsafe { ORIG.get()() }, ORIGINAL_RESULT);
+        // SAFETY: as above.
+        assert!(!unsafe { hook("test", func, repl, &code[..PROLOGUE_LEN], None) });
     }
 }
