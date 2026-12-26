@@ -10,7 +10,7 @@
 //! keeps inside the zoomed view, and stays off while a menu or an event holds the game: its
 //! window reaches down to PAUSED.
 
-use std::sync::atomic::{AtomicBool, Ordering};
+use std::cell::Cell;
 
 use super::draw::*;
 use super::zoom::View;
@@ -59,11 +59,13 @@ const BANNER_ROWS: [(&str, [f32; 2]); 10] = [
     ("zh-Hans", [52.0, 53.0]),
 ];
 
-/// Whether CommandGui::RenderPause is hooked, so a banner can stand in for PAUSED.
-static PAUSE_HOOKED: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    /// Whether CommandGui::RenderPause is hooked, so a banner can stand in for PAUSED.
+    static PAUSE_HOOKED: Cell<bool> = const { Cell::new(false) };
+}
 
 pub fn set_pause_hooked(on: bool) {
-    PAUSE_HOOKED.store(on, Ordering::Relaxed);
+    PAUSE_HOOKED.set(on);
 }
 
 /// A short mode the game has a pause banner for.
@@ -218,7 +220,7 @@ impl Layer {
     /// The banner the badge shows, with its texture and rows: none while paused without the
     /// pause hook, nor where the game lacks the art.
     fn shown_banner(&self) -> Option<(Banner, Ptr, f32)> {
-        if !self.badge_on() || (state::game_paused() && !PAUSE_HOOKED.load(Ordering::Relaxed)) {
+        if !self.badge_on() || (state::game_paused() && !PAUSE_HOOKED.get()) {
             return None;
         }
         let banner = self.banner_mode()?;

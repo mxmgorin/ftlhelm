@@ -20,7 +20,7 @@
 use std::cell::RefCell;
 use std::collections::{BTreeMap, HashMap};
 use std::f32::consts::SQRT_2;
-use std::sync::Mutex;
+use std::mem::ManuallyDrop;
 
 use crate::game::api::{CppVector, GlColor, Ptr, Rect, api};
 use crate::game::mem::Obj;
@@ -205,10 +205,13 @@ struct Shapes {
     uses: u64,
 }
 
-static SHAPES: Mutex<Shapes> = Mutex::new(Shapes { cached: BTreeMap::new(), uses: 0 });
 thread_local! {
+    // Never dropped, as the game may run hooks while it exits.
+    static SHAPES: RefCell<ManuallyDrop<Shapes>> =
+        const { RefCell::new(ManuallyDrop::new(Shapes { cached: BTreeMap::new(), uses: 0 })) };
     /// The batch being collected; None while none is. Per thread: the game draws on one, tests on many.
-    static BATCH: RefCell<Option<Batch>> = const { RefCell::new(None) };
+    // Never dropped, as the game may run hooks while it exits.
+    static BATCH: RefCell<ManuallyDrop<Option<Batch>>> = const { RefCell::new(ManuallyDrop::new(None)) };
 }
 
 /// A ring timer has as many segments as the game's, each a share of a turn less a gap.
@@ -312,21 +315,21 @@ fn pixel_rect(x: f32, y: f32, w: f32, h: f32) -> Option<PixelRect> {
 /// The rects `draw` fills and their colours, in drawing order, drawn nowhere.
 #[cfg(test)]
 pub fn rects_of(draw: impl FnOnce()) -> Vec<([i32; 4], GlColor)> {
-    BATCH.set(Some(Vec::new()));
+    BATCH.with_borrow_mut(|batch| **batch = Some(Vec::new()));
     draw();
-    BATCH.take().unwrap_or_default()
+    BATCH.with_borrow_mut(|batch| batch.take()).unwrap_or_default()
 }
 
 /// Runs `draw` collecting the rects it fills, then draws each run of one colour as one cached
 /// primitive; the rects land over anything else `draw` draws. Inside a batch, adds to it.
 pub fn draw_batched(draw: impl FnOnce()) {
-    if BATCH.with_borrow(Option::is_some) {
+    if BATCH.with_borrow(|batch| batch.is_some()) {
         draw();
         return;
     }
-    BATCH.set(Some(Vec::new()));
+    BATCH.with_borrow_mut(|batch| **batch = Some(Vec::new()));
     draw();
-    let rects = BATCH.take().unwrap_or_default();
+    let rects = BATCH.with_borrow_mut(|batch| batch.take()).unwrap_or_default();
     for run in rects.chunk_by(|a, b| a.1 == b.1) {
         let (x, y) = run.iter().fold((i32::MAX, i32::MAX), |(x, y), (r, _)| (x.min(r[0]), y.min(r[1])));
         let local = run.iter().map(|&([rx, ry, w, h], _)| [rx - x, ry - y, w, h]).collect();
@@ -699,47 +702,49 @@ impl Shapes {
 /// The game primitive of a shape, built white on first use; None when the game builds none.
 /// A mark's layers are all built with it.
 fn shape_primitive(shape: &Shape) -> Option<Ptr> {
-    let mut shapes = SHAPES.lock().unwrap_or_else(|e| e.into_inner());
-    shapes.uses += 1;
-    let now = shapes.uses;
-    if let Some(entry) = shapes.cached.get_mut(shape) {
-        entry.1 = now;
-        return Some(entry.0 as Ptr);
-    }
-    if shapes.cached.len() >= SHAPES_MAX {
-        shapes.evict();
-    }
-    let cached = &mut shapes.cached;
-    let built = match shape {
-        Shape::Ring(r) => build_primitive(&ring_rects(*r)),
-        Shape::Mark(m) => {
-            for (layer, rects) in mark_layers(m.mark).iter().enumerate() {
-                let layer = MarkLayer { layer, ..*m };
-                let key = Shape::Mark(layer);
-                if cached.contains_key(&key) {
-                    continue;
+    SHAPES.with_borrow_mut(|shapes| {
+        shapes.uses += 1;
+        let now = shapes.uses;
+        if let Some(entry) = shapes.cached.get_mut(shape) {
+            entry.1 = now;
+            return Some(entry.0 as Ptr);
+        }
+        if shapes.cached.len() >= SHAPES_MAX {
+            shapes.evict();
+        }
+        let cached = &mut shapes.cached;
+        let built = match shape {
+            Shape::Ring(r) => build_primitive(&ring_rects(*r)),
+            Shape::Mark(m) => {
+                for (layer, rects) in mark_layers(m.mark).iter().enumerate() {
+                    let layer = MarkLayer { layer, ..*m };
+                    let key = Shape::Mark(layer);
+                    if cached.contains_key(&key) {
+                        continue;
+                    }
+                    if let Some(p) = build_primitive(&placed(&layer, rects)) {
+                        cached.insert(key, (p, now));
+                    }
                 }
-                if let Some(p) = build_primitive(&placed(&layer, rects)) {
-                    cached.insert(key, (p, now));
-                }
+                None
             }
-            None
+            Shape::Rects(rects) => {
+                let rects: Vec<Rect> = rects.iter().map(|&[x, y, w, h]| Rect { x, y, w, h }).collect();
+                build_primitive(&rects)
+            }
+            Shape::Rings(rings) => {
+                let at = |&(x, y, r): &PlacedRing| {
+                    ring_rects(r).into_iter().map(move |q| Rect { x: q.x + x, y: q.y + y, ..q })
+                };
+                build_primitive(&rings.iter().flat_map(at).collect::<Vec<_>>())
+            }
+            Shape::Pie(pie) => build_pie(*pie),
+        };
+        if let Some(p) = built {
+            cached.insert(shape.clone(), (p, now));
         }
-        Shape::Rects(rects) => {
-            let rects: Vec<Rect> = rects.iter().map(|&[x, y, w, h]| Rect { x, y, w, h }).collect();
-            build_primitive(&rects)
-        }
-        Shape::Rings(rings) => {
-            let at =
-                |&(x, y, r): &PlacedRing| ring_rects(r).into_iter().map(move |q| Rect { x: q.x + x, y: q.y + y, ..q });
-            build_primitive(&rings.iter().flat_map(at).collect::<Vec<_>>())
-        }
-        Shape::Pie(pie) => build_pie(*pie),
-    };
-    if let Some(p) = built {
-        cached.insert(shape.clone(), (p, now));
-    }
-    cached.get(shape).map(|&(p, _)| p as Ptr)
+        cached.get(shape).map(|&(p, _)| p as Ptr)
+    })
 }
 
 /// Draws `shape` with its origin at (`x`, `y`), `k` times its size.
@@ -933,10 +938,6 @@ mod tests {
         (count(|c| matches!(c, Call::BuildPrimitive(_))), count(|c| matches!(c, Call::DestroyPrimitive(_))))
     }
 
-    fn empty_cache() {
-        SHAPES.lock().unwrap_or_else(|e| e.into_inner()).cached.clear();
-    }
-
     /// The pixels a ring's rects cover, each once.
     fn pixels(r: Ring) -> BTreeSet<(i32, i32)> {
         let mut covered = BTreeSet::new();
@@ -1108,7 +1109,6 @@ mod tests {
     #[test]
     fn a_full_cache_frees_the_shapes_drawn_longest_ago() {
         with_game(|_| {
-            empty_cache();
             let hot = Shape::Rects(vec![[0, 0, 1, 1]]);
             let cold = |i: usize| Shape::Rects(vec![[0, 0, 2, i as i32]]);
             let hot_at = shape_primitive(&hot);
@@ -1117,11 +1117,11 @@ mod tests {
                 shape_primitive(&hot);
             }
             assert_eq!(shape_primitive(&hot), hot_at, "drawn all along");
-            let shapes = SHAPES.lock().unwrap_or_else(|e| e.into_inner());
-            assert!(!shapes.cached.contains_key(&cold(0)));
-            assert!(shapes.cached.contains_key(&cold(SHAPES_MAX)));
-            assert!(shapes.cached.len() <= SHAPES_MAX);
-            drop(shapes);
+            SHAPES.with_borrow(|shapes| {
+                assert!(!shapes.cached.contains_key(&cold(0)));
+                assert!(shapes.cached.contains_key(&cold(SHAPES_MAX)));
+                assert!(shapes.cached.len() <= SHAPES_MAX);
+            });
             let (built, destroyed) = built_and_destroyed();
             assert_eq!((built, destroyed), (SHAPES_MAX + 2, SHAPES_EVICT));
         });
@@ -1130,7 +1130,6 @@ mod tests {
     #[test]
     fn frames_drawn_together_take_a_primitive_per_colour_wherever_they_are() {
         with_game(|_| {
-            empty_cache();
             let pair = |x: f32, fill| {
                 [
                     (x, 50.0, 60.0, 60.0, &BUTTON_FRAME, BUTTON_PALE_COLOR),
@@ -1155,7 +1154,6 @@ mod tests {
     #[test]
     fn arcs_are_built_once_and_drawn_from_the_cache() {
         with_game(|_| {
-            empty_cache();
             draw_ring_timer(100.3, 50.0, 20.0, 4.0, 5, RING_LIT_COLOR, 1.0);
             draw_round_frame(300.0, 200.0, 50.0, 3.0, INK_COLOR);
             assert_eq!(built_and_destroyed(), (1 + RING_SEGMENTS + FRAME_GLOW.len() + 2, 0));

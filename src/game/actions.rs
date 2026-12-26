@@ -1,23 +1,25 @@
 //! Inputs and commands the game takes: keys, Shift, mouse events, crew and weapon cycling,
 //! weapon moves, and tabs.
 
+use std::cell::Cell;
 use std::ffi::{c_int, c_uint};
-use std::sync::atomic::{AtomicI32, Ordering};
 
 use super::api::api;
 use super::mem::Obj;
 use super::offsets::*;
 use super::state;
 
-/// How many holders want Shift down; outside the layer, as the game queries it mid-hook.
-static SHIFT_COUNT: AtomicI32 = AtomicI32::new(0);
+thread_local! {
+    /// How many holders want Shift down; outside the layer, as the game queries it mid-hook.
+    static SHIFT_COUNT: Cell<i32> = const { Cell::new(0) };
+}
 
 pub fn shift_held() -> bool {
-    SHIFT_COUNT.load(Ordering::Relaxed) > 0
+    SHIFT_COUNT.get() > 0
 }
 
 pub fn shift_count() -> i32 {
-    SHIFT_COUNT.load(Ordering::Relaxed)
+    SHIFT_COUNT.get()
 }
 
 #[derive(Clone, Copy, PartialEq, Eq, Debug)]
@@ -48,18 +50,13 @@ pub fn text_event(event: i32) {
     unsafe { (api().text_event)(state::app_ptr(), event) }
 }
 
-/// Puts the module's process-wide state back as at load, for the next test.
-#[cfg(test)]
-pub fn reset_statics() {
-    SHIFT_COUNT.store(0, Ordering::Relaxed);
-}
-
 /// Holds Shift down while any caller wants it, in the engine's key state and in the flag
 /// CApp::OnLoop samples once a frame for the hotkeys.
 /// A release with no caller holding it does nothing.
 pub fn set_shift(on: bool) {
     let next = |n: i32| if on { n + 1 } else { (n - 1).max(0) };
-    let old = SHIFT_COUNT.update(Ordering::Relaxed, Ordering::Relaxed, next);
+    let old = SHIFT_COUNT.get();
+    SHIFT_COUNT.set(next(old));
     let (was, now) = (old > 0, next(old) > 0);
     if let Some(app) = state::app() {
         app.set::<u8>(CAPP_SHIFT_HELD, now as u8);

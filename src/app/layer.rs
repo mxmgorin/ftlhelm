@@ -1,7 +1,8 @@
-//! The layer's state, and the one borrow of it a hook holds at a time.
+//! The layer's state, and the one borrow of it a hook holds at a time on the game's thread.
 
-use std::sync::{Mutex, TryLockError};
+use std::cell::RefCell;
 
+use super::init;
 use crate::config::layout::Layout;
 use crate::config::settings::{FileWatch, Settings};
 use crate::debug::commands::Commands;
@@ -85,19 +86,22 @@ impl Default for Layer {
     }
 }
 
-// SAFETY: the raw pointers a Layer holds point into the game, and the game calls every hook
-// from its one main thread, so the layer never crosses threads.
-unsafe impl Send for Layer {}
-
-static LAYER: Mutex<Option<Layer>> = Mutex::new(None);
+thread_local! {
+    /// The layer, made and set up on first use and never dropped, as the game may run hooks
+    /// while it exits.
+    static LAYER: RefCell<Option<&'static mut Layer>> = const { RefCell::new(None) };
+}
 
 /// Runs `f` on the layer; None when another hook up the stack holds it, so a call the game
 /// makes back into a hook skips the layer.
 pub fn with_layer<R>(f: impl FnOnce(&mut Layer) -> R) -> Option<R> {
-    let mut guard = match LAYER.try_lock() {
-        Ok(guard) => guard,
-        Err(TryLockError::Poisoned(e)) => e.into_inner(),
-        Err(TryLockError::WouldBlock) => return None,
-    };
-    Some(f(guard.get_or_insert_with(Layer::default)))
+    LAYER.with(|cell| {
+        let mut slot = cell.try_borrow_mut().ok()?;
+        let layer = slot.get_or_insert_with(|| {
+            let layer = Box::leak(Box::<Layer>::default());
+            init::set_up(layer);
+            layer
+        });
+        Some(f(layer))
+    })
 }

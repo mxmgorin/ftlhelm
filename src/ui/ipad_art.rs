@@ -7,8 +7,8 @@
 //! for the image's size, and the two station buttons, whose backgrounds the crew control then
 //! draws anew.
 
+use std::cell::Cell;
 use std::ffi::CStr;
-use std::sync::atomic::{AtomicBool, Ordering};
 
 use crate::app::layer::Layer;
 use crate::game::api::{GlColor, Ptr, Rect, api};
@@ -47,30 +47,24 @@ enum Set {
     Stations,
 }
 
-/// Each set's switch as the hook reads it, in Set order.
-static ON: [AtomicBool; 2] = [AtomicBool::new(false), AtomicBool::new(false)];
-static HOOKED: AtomicBool = AtomicBool::new(false);
-/// Set while the layer looks up images of its own.
-static BYPASS: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    /// Each set's switch as the hook reads it, in Set order.
+    static ON: Cell<[bool; 2]> = const { Cell::new([false; 2]) };
+    static HOOKED: Cell<bool> = const { Cell::new(false) };
+    /// Set while the layer looks up images of its own.
+    static BYPASS: Cell<bool> = const { Cell::new(false) };
+}
 
 /// Records whether the GetImageId hook is in; without it nothing is swapped or rebuilt.
 pub fn set_hooked(on: bool) {
-    HOOKED.store(on, Ordering::Relaxed);
-}
-
-/// Puts the module's process-wide state back as at load, for the next test.
-#[cfg(test)]
-pub fn reset_statics() {
-    ON.iter().for_each(|on| on.store(false, Ordering::Relaxed));
-    HOOKED.store(false, Ordering::Relaxed);
-    BYPASS.store(false, Ordering::Relaxed);
+    HOOKED.set(on);
 }
 
 /// Runs `f` with the game's own images: no swap applies to lookups inside it.
 pub fn own_lookup<R>(f: impl FnOnce() -> R) -> R {
-    BYPASS.store(true, Ordering::Relaxed);
+    BYPASS.set(true);
     let r = f();
-    BYPASS.store(false, Ordering::Relaxed);
+    BYPASS.set(false);
     r
 }
 
@@ -85,11 +79,11 @@ fn set_of(name: &[u8]) -> Option<Set> {
 
 /// The image the game gets in place of `name`: its iPad twin while its set is on.
 pub fn swapped(name: &CStr) -> Option<String> {
-    if BYPASS.load(Ordering::Relaxed) {
+    if BYPASS.get() {
         return None;
     }
     let set = set_of(name.to_bytes())?;
-    ON[set as usize].load(Ordering::Relaxed).then(|| format!("{IPAD_DIR}{}", name.to_string_lossy()))
+    ON.get()[set as usize].then(|| format!("{IPAD_DIR}{}", name.to_string_lossy()))
 }
 
 /// The size of image `name` as the game has it, swaps applied; None when it has none.
@@ -157,12 +151,11 @@ impl Layer {
     /// Swaps each set to the iPad's or back as its switch says, rebuilding what the game
     /// built from it.
     pub fn update_ipad_art(&mut self) {
-        if !HOOKED.load(Ordering::Relaxed) {
+        if !HOOKED.get() {
             return;
         }
         let (beacons, stations) = (self.cfg.ipad_beacons, self.cfg.ipad_station_buttons);
-        ON[Set::Beacons as usize].store(beacons, Ordering::Relaxed);
-        ON[Set::Stations as usize].store(stations, Ordering::Relaxed);
+        ON.set([beacons, stations]);
         if let Some(map) = state::star_map().filter(|m| self.ipad_art.beacons != Some((beacons, m.addr()))) {
             rebuild_beacons(map);
             self.ipad_art.beacons = Some((beacons, map.addr()));
@@ -184,12 +177,10 @@ mod tests {
 
     #[test]
     fn a_set_swaps_only_while_on_and_never_for_the_layer() {
-        // The switches are process-wide; the stand-in game runs one test at a time.
         with_game(|_| {
             let name = c"map/map_icon_triangle_red.png";
-            ON[Set::Beacons as usize].store(false, Ordering::Relaxed);
             assert_eq!(swapped(name), None);
-            ON[Set::Beacons as usize].store(true, Ordering::Relaxed);
+            ON.set([true, false]);
             assert_eq!(swapped(name).as_deref(), Some("ipad/map/map_icon_triangle_red.png"));
             assert_eq!(own_lookup(|| swapped(name)), None);
             assert_eq!(swapped(c"map/map_icon_diamond_shadow.png"), None);

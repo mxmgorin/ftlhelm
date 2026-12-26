@@ -1,7 +1,8 @@
 //! The zones the D-pad walks, rebuilt each frame for the screen on top, and the buttons the
 //! game's hit-test reports between frames.
 
-use std::sync::Mutex;
+use std::cell::RefCell;
+use std::mem::ManuallyDrop;
 
 use crate::app::layer::Layer;
 use crate::game::api::{Point, Rect};
@@ -119,7 +120,12 @@ struct Seen {
     containers: Option<Containers>,
 }
 
-static SEEN: Mutex<Seen> = Mutex::new(Seen { buttons: Vec::new(), tested: false, full: false, containers: None });
+thread_local! {
+    // Never dropped, as the game may run hooks while it exits.
+    static SEEN: RefCell<ManuallyDrop<Seen>> = const {
+        RefCell::new(ManuallyDrop::new(Seen { buttons: Vec::new(), tested: false, full: false, containers: None }))
+    };
+}
 
 /// What holds hit-tested buttons, as the address and size of each: the crew control, whose
 /// buttons are no zones; the armament bars and the star map, which keep their buttons' boxes
@@ -150,35 +156,36 @@ impl Containers {
 /// Records a button the game hit-tests, with its box moved to the screen. Touches only the
 /// seen set: a hook may hold the layer meanwhile.
 pub fn record_button(button: Obj) {
-    let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
-    seen.tested = true;
-    let c = *seen.containers.get_or_insert_with(Containers::now);
-    let held = |(start, size): (usize, usize)| (start..start + size).contains(&button.addr());
-    let in_crew_control = c.crew.is_some_and(held);
-    let drawn = !button.flag(BUTTON_RENDER_OFF);
-    if !button.flag(BUTTON_ACTIVE)
-        || !drawn
-        || in_crew_control
-        || seen.buttons.iter().any(|b| b.object == button.addr())
-    {
-        return;
-    }
-    if seen.buttons.len() >= MAX_BUTTONS {
-        seen.full = true;
-        return;
-    }
-    let mut r = button.rect(BUTTON_HITBOX);
-    for (_, _, at) in c.moved.into_iter().flatten().filter(|&(start, size, _)| held((start, size))) {
-        r.x += at.x;
-        r.y += at.y;
-    }
-    if c.menu_moved && state::gui().is_some_and(|g| in_menu(g.at(GUI_MENU_BOX), button)) {
-        r.x += MENU_TUTORIAL_SHIFT;
-    }
-    let corner = r.x < CORNER_BUTTON_MAX && r.y < CORNER_BUTTON_MAX && r.w <= CORNER_BUTTON_SIZE;
-    if r.w > 0 && r.h > 0 && !corner && r.x + r.w <= GAME_W && r.y + r.h <= GAME_H {
-        seen.buttons.push(Button { rect: r, object: button.addr() });
-    }
+    SEEN.with_borrow_mut(|seen| {
+        seen.tested = true;
+        let c = *seen.containers.get_or_insert_with(Containers::now);
+        let held = |(start, size): (usize, usize)| (start..start + size).contains(&button.addr());
+        let in_crew_control = c.crew.is_some_and(held);
+        let drawn = !button.flag(BUTTON_RENDER_OFF);
+        if !button.flag(BUTTON_ACTIVE)
+            || !drawn
+            || in_crew_control
+            || seen.buttons.iter().any(|b| b.object == button.addr())
+        {
+            return;
+        }
+        if seen.buttons.len() >= MAX_BUTTONS {
+            seen.full = true;
+            return;
+        }
+        let mut r = button.rect(BUTTON_HITBOX);
+        for (_, _, at) in c.moved.into_iter().flatten().filter(|&(start, size, _)| held((start, size))) {
+            r.x += at.x;
+            r.y += at.y;
+        }
+        if c.menu_moved && state::gui().is_some_and(|g| in_menu(g.at(GUI_MENU_BOX), button)) {
+            r.x += MENU_TUTORIAL_SHIFT;
+        }
+        let corner = r.x < CORNER_BUTTON_MAX && r.y < CORNER_BUTTON_MAX && r.w <= CORNER_BUTTON_SIZE;
+        if r.w > 0 && r.h > 0 && !corner && r.x + r.w <= GAME_W && r.y + r.h <= GAME_H {
+            seen.buttons.push(Button { rect: r, object: button.addr() });
+        }
+    });
 }
 
 /// Whether `button` is the game menu's own: in it, or in its button list.
@@ -524,8 +531,7 @@ impl Layer {
         let zones = &mut self.zones;
         zones.report_dropped();
         zones.list.clear();
-        {
-            let mut seen = SEEN.lock().unwrap_or_else(|e| e.into_inner());
+        SEEN.with_borrow_mut(|seen| {
             if seen.tested {
                 std::mem::swap(&mut zones.buttons, &mut seen.buttons);
                 seen.buttons.clear();
@@ -533,7 +539,7 @@ impl Layer {
                 seen.containers = None;
                 seen.tested = false;
             }
-        }
+        });
         // The credits hit-test no buttons: those last seen are the menu's beneath.
         if state::credits_open() {
             return;
@@ -797,8 +803,7 @@ mod tests {
                 g.arena.ptr_vector(g.gui.at(GUI_COMBAT_CONTROL + bar), ARMAMENT_BOXES, &boxes);
             }
             let buttons = (1..=MAX_BUTTONS).map(|object| Button { rect: rect(0, 0), object }).collect();
-            *SEEN.lock().unwrap_or_else(|e| e.into_inner()) =
-                Seen { buttons, tested: true, full: false, containers: None };
+            SEEN.with_borrow_mut(|seen| **seen = Seen { buttons, tested: true, full: false, containers: None });
             let mut l = Layer::default();
             let listed = built(&mut l);
             assert_eq!(listed.len(), MAX_ZONES);
@@ -811,8 +816,6 @@ mod tests {
         // A button's offset inside its holder, clear of the holder's fields the readers use.
         const BUTTON_AT: usize = 256;
         with_game(|g| {
-            *SEEN.lock().unwrap_or_else(|e| e.into_inner()) =
-                Seen { buttons: Vec::new(), tested: false, full: false, containers: None };
             let bar = g.gui.at(GUI_COMBAT_CONTROL + COMBAT_WEAPON_CONTROL);
             let bar_at = |x| Point { x, y: 600 };
             bar.set(ARMAMENT_LOCATION, bar_at(300));

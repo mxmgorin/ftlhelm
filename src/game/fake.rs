@@ -670,9 +670,6 @@ pub fn with_game<R>(f: impl FnOnce(&mut Game) -> R) -> R {
     LIVE_STRINGS.store(0, Ordering::Relaxed);
     SHIP_GRAPH.store(0, Ordering::Relaxed);
     systems().clear();
-    super::actions::reset_statics();
-    crate::ui::hud::reset_statics();
-    crate::ui::ipad_art::reset_statics();
     let _reset = AppReset;
     let mut arena = Arena::default();
     let app = arena.alloc(APP_SIZE);

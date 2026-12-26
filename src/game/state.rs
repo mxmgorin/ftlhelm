@@ -1,29 +1,31 @@
 //! Readers over the game's objects: the CApp and its GUI, windows, crew, systems, weapons
 //! and drones, and their display names.
 
+use std::cell::Cell;
 use std::ffi::c_void;
-use std::sync::atomic::{AtomicPtr, Ordering};
 
 use super::api::{Point, Ptr, Rect, api};
 use super::mem::Obj;
 use super::offsets::*;
 use super::string::GameString;
 
-/// The game's CApp, or null.
-static APP: AtomicPtr<c_void> = AtomicPtr::new(std::ptr::null_mut());
+thread_local! {
+    /// The game's CApp, or null.
+    static APP: Cell<Ptr> = const { Cell::new(std::ptr::null_mut()) };
+}
 
 pub fn set_app(app: Ptr) {
-    APP.store(app, Ordering::Relaxed);
+    APP.set(app);
 }
 
 pub fn app() -> Option<Obj> {
     // SAFETY: APP only ever holds the CApp the game passed to its OnLoop.
-    unsafe { Obj::from_ptr(APP.load(Ordering::Relaxed)) }
+    unsafe { Obj::from_ptr(APP.get()) }
 }
 
 /// The CApp for calls into the game; null before the first OnLoop.
 pub fn app_ptr() -> Ptr {
-    APP.load(Ordering::Relaxed)
+    APP.get()
 }
 
 pub fn gui() -> Option<Obj> {

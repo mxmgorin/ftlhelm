@@ -15,7 +15,7 @@
 //! panels stay put without them. The tutorial places its box and arrows by the HUD as the
 //! game lays it out, so the panels stay put while it runs.
 
-use std::sync::atomic::{AtomicBool, AtomicI32, Ordering};
+use std::cell::Cell;
 
 use crate::app::layer::Layer;
 use crate::game::api::{GlColor, Ptr, api};
@@ -46,27 +46,22 @@ const HULL_MARGINS: [(i32, i32, i32); 10] = [
 /// The station buttons' message as CrewControl::OnRender prints it.
 const CREW_MESSAGE_COLOR: GlColor = GlColor::new(1.0, 1.0, 1.0, 1.0);
 
-/// The left shift the crew boxes are built with, the status panel hit-tests with and the crew
-/// message prints with.
-static LEFT_SHIFT: AtomicI32 = AtomicI32::new(0);
-static LEFT_HOOKED: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    /// The left shift the crew boxes are built with, the status panel hit-tests with and the crew
+    /// message prints with.
+    static LEFT_SHIFT: Cell<i32> = const { Cell::new(0) };
+    static LEFT_HOOKED: Cell<bool> = const { Cell::new(false) };
+}
 
 /// Records whether the crew box, status panel and crew message hooks are in; the left shift
 /// needs all three.
 pub fn set_left_hooked(on: bool) {
-    LEFT_HOOKED.store(on, Ordering::Relaxed);
-}
-
-/// Puts the module's process-wide state back as at load, for the next test.
-#[cfg(test)]
-pub fn reset_statics() {
-    LEFT_SHIFT.store(0, Ordering::Relaxed);
-    LEFT_HOOKED.store(false, Ordering::Relaxed);
+    LEFT_HOOKED.set(on);
 }
 
 /// The left shift as the panels have it.
 pub fn left_shift() -> i32 {
-    LEFT_SHIFT.load(Ordering::Relaxed)
+    LEFT_SHIFT.get()
 }
 
 /// Runs CrewControl::OnRender on `crew` through `render`, with the station buttons' message
@@ -213,7 +208,7 @@ impl Hud {
         // The bars follow the systems, by the left shift last written.
         let bars_right = bars_right() - self.shifts.left;
         // The left panels stay put without the hooks that move the crew boxes and status panel.
-        let top_row = if LEFT_HOOKED.load(Ordering::Relaxed) { TOP_BUTTONS_LEFT - STATUS_TOP_ROW_RIGHT } else { 0 };
+        let top_row = if LEFT_HOOKED.get() { TOP_BUTTONS_LEFT - STATUS_TOP_ROW_RIGHT } else { 0 };
         Some(Room {
             top_row,
             left_column: hull_left - LEFT_COLUMN_RIGHT,
@@ -249,7 +244,7 @@ impl Hud {
             // SAFETY: SystemControl::UpdateSubSystemBox on the GUI's own system control.
             unsafe { (api().update_sub_box)(systems.ptr()) };
         }
-        if LEFT_SHIFT.swap(shifts.left, Ordering::Relaxed) != shifts.left {
+        if LEFT_SHIFT.replace(shifts.left) != shifts.left {
             let crew = gui.at(GUI_CREW_CONTROL);
             // SAFETY: CrewControl::ClearCrewBoxes on the GUI's own crew control; its next
             // OnLoop builds them again.
@@ -337,7 +332,7 @@ mod tests {
             crew.set(running, true);
             render_crew_control(crew, || assert!(crew.flag(running)));
             assert!(fake::calls().is_empty());
-            LEFT_SHIFT.store(20, Ordering::Relaxed);
+            LEFT_SHIFT.set(20);
             render_crew_control(crew, || assert!(!crew.flag(running)));
             assert!(crew.flag(running));
             let (x, y) = ((CREW_MESSAGE_X + 20) as f32, (300 + CREW_MESSAGE_DROP) as f32);
@@ -346,7 +341,7 @@ mod tests {
             crew.set(running, false);
             render_crew_control(crew, || ());
             assert!(fake::calls().is_empty());
-            LEFT_SHIFT.store(0, Ordering::Relaxed);
+            LEFT_SHIFT.set(0);
         });
     }
 

@@ -15,7 +15,11 @@
 //!
 //! State lives in one `Layer`, borrowed by one hook at a time. What the game reaches while
 //! a hook holds it (hit-tested buttons, the Shift count, the CApp pointer) lives apart, so
-//! no two borrows overlap. Every hook runs on the game's main thread.
+//! no two borrows overlap. Every hook runs on the game's main thread, so both are
+//! thread-local there, never dropped, as the game may run hooks while it exits. Load runs
+//! before the game's main and keeps what it finds process-wide; the first hook sets up the
+//! layer from it on its own thread. Only the sound recovery, on the playback thread, and the
+//! crash report, in a signal handler, keep state process-wide besides.
 //!
 //! Positions are in the game's logical screen and pass through its transform into window
 //! pixels for the mouse handlers. Key codes are SDL1 keysyms. Modes (aiming, crew

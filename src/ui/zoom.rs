@@ -20,8 +20,8 @@
 //! level down to one whose view shows it whole.
 //! A frame shown smaller than it is drawn is area-averaged.
 
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicU32, Ordering};
+use std::cell::{Cell, RefCell};
+use std::mem::ManuallyDrop;
 
 use crate::app::layer::Layer;
 use crate::config::settings::{ZOOM_AUTO, ZOOM_MAX, ZOOM_MIN};
@@ -48,10 +48,15 @@ const EASE_RATE: f32 = 12.0;
 const SNAP_LEVEL: f32 = 0.002;
 const SNAP_PX: f32 = 0.25;
 
-/// Blits of the frame buffer so far; a frame without one leaves the zoom off.
-static BLITS: AtomicU32 = AtomicU32::new(0);
-/// What the next frame blit shows; None shows the whole frame as the game fits it.
-static SHOWN: Mutex<Option<Blit>> = Mutex::new(None);
+thread_local! {
+    /// Blits of the frame buffer so far; a frame without one leaves the zoom off.
+    static BLITS: Cell<u32> = const { Cell::new(0) };
+    /// What the next frame blit shows; None shows the whole frame as the game fits it.
+    static SHOWN: Cell<Option<Blit>> = const { Cell::new(None) };
+    /// The levels last built, for one screen and span.
+    // Never dropped, as the game may run hooks while it exits.
+    static LEVELS: RefCell<ManuallyDrop<Option<LevelCache>>> = const { RefCell::new(ManuallyDrop::new(None)) };
+}
 
 /// The frame columns the ship view keeps to.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -222,14 +227,12 @@ struct LevelCache {
 
 /// Runs `f` on the levels for `screen` over `span`, built anew only when either changes.
 fn with_levels<R>(screen: (f32, f32), span: Span, f: impl FnOnce(&[f32]) -> R) -> R {
-    static LAST: Mutex<Option<LevelCache>> = Mutex::new(None);
-    let mut last = LAST.lock().unwrap_or_else(|e| e.into_inner());
-    let cache = match last.take() {
+    let cache = match LEVELS.with_borrow_mut(|levels| levels.take()) {
         Some(c) if c.screen == screen && c.span == span => c,
         _ => LevelCache { screen, span, levels: levels(screen, span) },
     };
     let out = f(&cache.levels);
-    *last = Some(cache);
+    LEVELS.with_borrow_mut(|levels| **levels = Some(cache));
     out
 }
 
@@ -331,14 +334,14 @@ fn screen_size() -> Option<(f32, f32)> {
 }
 
 fn publish(blit: Option<Blit>) {
-    *SHOWN.lock().unwrap_or_else(|e| e.into_inner()) = blit;
+    SHOWN.set(blit);
 }
 
 /// Runs the game's blit of a `frame_w` x `frame_h` frame through the published view;
 /// `blit` takes whether to filter the frame smoothly.
 pub fn blit_frame(frame_w: f32, frame_h: f32, smooth: bool, blit: impl FnOnce(bool)) {
-    BLITS.fetch_add(1, Ordering::Relaxed);
-    let shown = *SHOWN.lock().unwrap_or_else(|e| e.into_inner());
+    BLITS.set(BLITS.get().wrapping_add(1));
+    let shown = SHOWN.get();
     let a = api();
     let Some(Blit { view, viewport: [x, y, w, h] }) = shown else {
         // SAFETY: the engine's viewport getters; the game has set the frame's viewport.
@@ -661,7 +664,7 @@ impl Layer {
     /// view, and publishes it for the next frame blit. Without frame blits, the game shows
     /// the whole frame.
     pub fn update_zoom(&mut self, dt: f32) {
-        let blits = BLITS.load(Ordering::Relaxed);
+        let blits = BLITS.get();
         let blitting = blits != self.zoom.blits_seen;
         self.zoom.blits_seen = blits;
         let Some(screen) = screen_size().filter(|_| blitting) else {

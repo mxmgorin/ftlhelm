@@ -17,8 +17,8 @@
 //! - ResourceControl::GetImageId hands the game the iPad art of the sets switched on;
 //! - the PLT calls to snd_pcm_open and snd_pcm_recover restart a failed sound stream.
 
+use std::cell::Cell;
 use std::ffi::{CStr, c_char, c_int, c_void};
-use std::sync::atomic::{AtomicBool, AtomicU32, AtomicUsize, Ordering};
 
 use super::layer::with_layer;
 use crate::game::actions::shift_held;
@@ -93,13 +93,15 @@ static CREW_BOX_ORIG: Orig<unsafe extern "C" fn(Ptr, Point, Ptr, c_int)> = Orig:
 static STATUS_MOUSE_ORIG: Orig<unsafe extern "C" fn(Ptr, c_int, c_int)> = Orig::new();
 static CREW_RENDER_ORIG: Orig<unsafe extern "C" fn(Ptr)> = Orig::new();
 static IMAGE_ID_ORIG: Orig<unsafe extern "C" fn(Ptr, *const Ptr) -> Ptr> = Orig::new();
-/// The plain pointer's textures while the game draws its pointer, else 0.
-static POINTERS: [AtomicUsize; 2] = [AtomicUsize::new(0), AtomicUsize::new(0)];
-static POINTER_HIDDEN: AtomicBool = AtomicBool::new(false);
-/// How many times its size the plain pointer is drawn, as f32 bits.
-static POINTER_SCALE: AtomicU32 = AtomicU32::new(0);
-/// Whether MouseControl::RenderTooltip is hooked; the pointer grows only then.
-static POINTER_TOOLTIP: AtomicBool = AtomicBool::new(false);
+thread_local! {
+    /// The plain pointer's textures while the game draws its pointer, else 0.
+    static POINTERS: Cell<[usize; 2]> = const { Cell::new([0; 2]) };
+    static POINTER_HIDDEN: Cell<bool> = const { Cell::new(false) };
+    /// How many times its size the plain pointer is drawn.
+    static POINTER_SCALE: Cell<f32> = const { Cell::new(0.0) };
+    /// Whether MouseControl::RenderTooltip is hooked; the pointer grows only then.
+    static POINTER_TOOLTIP: Cell<bool> = const { Cell::new(false) };
+}
 
 extern "C" fn onloop_hook(app: Ptr) {
     state::set_app(app);
@@ -129,18 +131,13 @@ extern "C" fn mouse_render_hook(this: Ptr) {
     if draw_pointer {
         // SAFETY: the game passes its MouseControl as `this`.
         let mouse = unsafe { Obj::from_ptr(this as *const c_void) };
-        for (slot, off) in POINTERS.iter().zip([MOUSE_VALID_POINTER, MOUSE_INVALID_POINTER]) {
-            slot.store(mouse.map_or(0, |m| m.get::<usize>(off)), Ordering::Relaxed);
-        }
-        POINTER_HIDDEN.store(hide_arrow, Ordering::Relaxed);
-        let scale = if POINTER_TOOLTIP.load(Ordering::Relaxed) { scale } else { 1.0 };
-        POINTER_SCALE.store(scale.to_bits(), Ordering::Relaxed);
+        POINTERS.set([MOUSE_VALID_POINTER, MOUSE_INVALID_POINTER].map(|off| mouse.map_or(0, |m| m.get::<usize>(off))));
+        POINTER_HIDDEN.set(hide_arrow);
+        POINTER_SCALE.set(if POINTER_TOOLTIP.get() { scale } else { 1.0 });
         let _tooltip = text::TooltipScope::enter();
         // SAFETY: the original MouseControl::OnRender on its own object.
         unsafe { MOUSE_RENDER_ORIG.get()(this) };
-        for slot in &POINTERS {
-            slot.store(0, Ordering::Relaxed);
-        }
+        POINTERS.set([0; 2]);
     }
     with_layer(|l| {
         let _phase = crash::enter(Phase::Overlay);
@@ -188,19 +185,19 @@ extern "C" fn measure_tooltip_hook(this: Ptr, width: c_int) -> Point {
 }
 
 extern "C" fn blit_pixel_hook(tex: Ptr, x: f32, y: f32, w: f32, h: f32, turn: f32, color: GlColor, mirror: bool) {
-    let pointer = !tex.is_null() && POINTERS.iter().any(|p| p.load(Ordering::Relaxed) == tex as usize);
-    if pointer && POINTER_HIDDEN.load(Ordering::Relaxed) {
+    let pointer = !tex.is_null() && POINTERS.get().contains(&(tex as usize));
+    if pointer && POINTER_HIDDEN.get() {
         return;
     }
     // The plain pointer's tip is its image's corner, so it stays put as the image grows.
-    let k = if pointer { f32::from_bits(POINTER_SCALE.load(Ordering::Relaxed)) } else { 1.0 };
+    let k = if pointer { POINTER_SCALE.get() } else { 1.0 };
     // SAFETY: the original CSurface::GL_BlitPixelImage with its own arguments.
     unsafe { BLIT_PIXEL_ORIG.get()(tex, x, y, w * k, h * k, turn, color, mirror) };
 }
 
 extern "C" fn render_tooltip_hook(this: Ptr, at: Point, fixed: bool) {
-    let k = f32::from_bits(POINTER_SCALE.load(Ordering::Relaxed));
-    let drawn = POINTERS[0].load(Ordering::Relaxed) != 0 && !POINTER_HIDDEN.load(Ordering::Relaxed);
+    let k = POINTER_SCALE.get();
+    let drawn = POINTERS.get()[0] != 0 && !POINTER_HIDDEN.get();
     let tip = state::mouse_point();
     let below_tip = at == Point { x: tip.x, y: tip.y + POINTER_TOOLTIP_DROP };
     let at = if drawn && below_tip {
@@ -508,15 +505,36 @@ fn place_hooks(a: &Api) -> [bool; FEATURES] {
     on
 }
 
-/// The hooks in place: each feature's name and whether it is in, and whether touches reach
-/// the layer.
+/// The hooks in place: which features are in, and whether the touchscreen query was widened.
 pub struct Placed {
-    pub parts: Vec<(&'static str, bool)>,
-    pub touch: bool,
+    on: [bool; FEATURES],
+    touch_scan: bool,
 }
 
-/// Hooks CApp::OnLoop, then HOOKS, and tells the parts of the layer the hooks serve what is
-/// in; None when OnLoop cannot be hooked.
+impl Placed {
+    /// Each feature's name and whether it is in.
+    pub fn parts(&self) -> Vec<(&'static str, bool)> {
+        let mut parts: Vec<(&'static str, bool)> = FEATURE_NAMES.into_iter().zip(self.on).collect();
+        parts.insert(Feature::Touch as usize + 1, ("touch scan", self.touch_scan));
+        parts
+    }
+
+    /// Whether touches reach the layer.
+    pub fn touch(&self) -> bool {
+        self.on[Feature::Touch as usize]
+    }
+
+    /// Records which features are in for the hooks run on the calling thread.
+    pub fn announce(&self) {
+        let feature = |f: Feature| self.on[f as usize];
+        POINTER_TOOLTIP.set(feature(Feature::PointerTooltip));
+        hud::set_left_hooked(feature(Feature::HudLeft));
+        badge::set_pause_hooked(feature(Feature::PauseBanner));
+        ipad_art::set_hooked(feature(Feature::IpadArt));
+    }
+}
+
+/// Hooks CApp::OnLoop, then HOOKS; None when OnLoop cannot be hooked.
 pub fn place_all(a: &Api) -> Option<Placed> {
     let onloop = typed!(ONLOOP_ORIG, onloop_hook);
     // SAFETY: as in `place`.
@@ -524,14 +542,6 @@ pub fn place_all(a: &Api) -> Option<Placed> {
         return None;
     }
     let on = place_hooks(a);
-    let feature = |f: Feature| on[f as usize];
-    let touch = feature(Feature::Touch);
-    let touch_scan = touch && query_all_touch_devices(a.graphics_init, a.xi_query_device);
-    POINTER_TOOLTIP.store(feature(Feature::PointerTooltip), Ordering::Relaxed);
-    hud::set_left_hooked(feature(Feature::HudLeft));
-    badge::set_pause_hooked(feature(Feature::PauseBanner));
-    ipad_art::set_hooked(feature(Feature::IpadArt));
-    let mut parts: Vec<(&'static str, bool)> = FEATURE_NAMES.into_iter().zip(on).collect();
-    parts.insert(Feature::Touch as usize + 1, ("touch scan", touch_scan));
-    Some(Placed { parts, touch })
+    let touch_scan = on[Feature::Touch as usize] && query_all_touch_devices(a.graphics_init, a.xi_query_device);
+    Some(Placed { on, touch_scan })
 }

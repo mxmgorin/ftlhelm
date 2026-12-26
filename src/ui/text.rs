@@ -9,10 +9,9 @@
 //! that scale is measured again smaller until it fits, and the draw keeps the last measured
 //! scale. Other text keeps the game's sizes: fixed HUD frames would clip it.
 
-use std::cell::UnsafeCell;
+use std::cell::{Cell, RefCell};
 use std::ffi::c_int;
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicU32, AtomicUsize, Ordering};
+use std::mem::ManuallyDrop;
 
 use crate::app::layer::Layer;
 use crate::config::settings::{TEXT_SCALE_AUTO, TEXT_SCALE_MAX};
@@ -37,41 +36,33 @@ const TOOLTIP_MAX_H: i32 = TOOLTIP_BOTTOM - TOOLTIP_PAD_H - TOOLTIP_TITLE_PAD_H;
 const TOOLTIP_SCALE_STEP: f32 = 0.05;
 const SLOTS: usize = (*BODY_FONTS.end() - *BODY_FONTS.start() + 1) as usize;
 
-static SCALE: AtomicU32 = AtomicU32::new(UNSCALED.to_bits());
-static TOOLTIP_DEPTH: AtomicU32 = AtomicU32::new(0);
-/// The scale of the tooltip being measured or drawn.
-static TOOLTIP_SCALE: AtomicU32 = AtomicU32::new(UNSCALED.to_bits());
-/// The event box inside its OnRender, or 0.
-static RENDERING_BOX: AtomicUsize = AtomicUsize::new(0);
-/// The transform each event box last drew its frame with.
-static ZOOMS: Mutex<Vec<(usize, Option<BoxZoom>)>> = Mutex::new(Vec::new());
-/// The frame columns event boxes keep to, left then right, as f32 bits.
-static COLUMNS: [AtomicU32; 2] =
-    [AtomicU32::new(Span::FRAME.left.to_bits()), AtomicU32::new(Span::FRAME.right.to_bits())];
+/// Event boxes by address, with a transform each.
+type BoxZooms = Vec<(usize, Option<BoxZoom>)>;
 
-/// The scaled copies handed to the game, one per body text font id.
-struct Slots(UnsafeCell<[FontData; SLOTS]>);
-
-// SAFETY: the game looks fonts up from its one main thread only.
-unsafe impl Sync for Slots {}
-
-static SCALED: Slots = Slots(UnsafeCell::new([FontData::EMPTY; SLOTS]));
+thread_local! {
+    static SCALE: Cell<f32> = const { Cell::new(UNSCALED) };
+    static TOOLTIP_DEPTH: Cell<u32> = const { Cell::new(0) };
+    /// The scale of the tooltip being measured or drawn.
+    static TOOLTIP_SCALE: Cell<f32> = const { Cell::new(UNSCALED) };
+    /// The event box inside its OnRender, or 0.
+    static RENDERING_BOX: Cell<usize> = const { Cell::new(0) };
+    /// The transform each event box last drew its frame with.
+    // Never dropped, as the game may run hooks while it exits.
+    static ZOOMS: RefCell<ManuallyDrop<BoxZooms>> = const { RefCell::new(ManuallyDrop::new(Vec::new())) };
+    /// The frame columns event boxes keep to.
+    static COLUMNS: Cell<Span> = const { Cell::new(Span::FRAME) };
+    /// The scaled copies handed to the game, one per body text font id.
+    static SCALED: [Cell<FontData>; SLOTS] = const { [const { Cell::new(FontData::EMPTY) }; SLOTS] };
+}
 
 /// The scale event and tooltip text is drawn at.
 pub fn scale() -> f32 {
-    f32::from_bits(SCALE.load(Ordering::Relaxed))
+    SCALE.get()
 }
 
 /// Keeps event boxes drawn from now on within `span`'s columns.
 pub fn keep_boxes_to(span: Span) {
-    COLUMNS[0].store(span.left.to_bits(), Ordering::Relaxed);
-    COLUMNS[1].store(span.right.to_bits(), Ordering::Relaxed);
-}
-
-/// The frame columns event boxes keep to.
-fn columns() -> Span {
-    let [left, right] = COLUMNS.each_ref().map(|c| f32::from_bits(c.load(Ordering::Relaxed)));
-    Span { left, right }
+    COLUMNS.set(span);
 }
 
 /// The number of fixed text sizes, auto aside.
@@ -120,7 +111,7 @@ pub fn update(setting: f32, app: Option<Obj>, zoom: f32) {
     } else {
         clampf(setting, UNSCALED, TEXT_SCALE_MAX)
     };
-    if SCALE.swap(scale.to_bits(), Ordering::Relaxed) != scale.to_bits() {
+    if SCALE.replace(scale) != scale {
         log!("text scale {scale:.2}");
     }
 }
@@ -150,8 +141,9 @@ pub struct TooltipScope(());
 
 impl TooltipScope {
     pub fn enter() -> TooltipScope {
-        if TOOLTIP_DEPTH.fetch_add(1, Ordering::Relaxed) == 0 {
-            TOOLTIP_SCALE.store(SCALE.load(Ordering::Relaxed), Ordering::Relaxed);
+        let depth = TOOLTIP_DEPTH.replace(TOOLTIP_DEPTH.get() + 1);
+        if depth == 0 {
+            TOOLTIP_SCALE.set(SCALE.get());
         }
         TooltipScope(())
     }
@@ -163,7 +155,7 @@ pub fn measure_tooltip(measure: impl Fn() -> Point) -> Point {
     let _scope = TooltipScope::enter();
     let mut k = scale();
     loop {
-        TOOLTIP_SCALE.store(k.to_bits(), Ordering::Relaxed);
+        TOOLTIP_SCALE.set(k);
         let size = measure();
         if size.y <= TOOLTIP_MAX_H || k <= UNSCALED {
             return size;
@@ -174,25 +166,25 @@ pub fn measure_tooltip(measure: impl Fn() -> Point) -> Point {
 
 impl Drop for TooltipScope {
     fn drop(&mut self) {
-        TOOLTIP_DEPTH.fetch_sub(1, Ordering::Relaxed);
+        TOOLTIP_DEPTH.set(TOOLTIP_DEPTH.get() - 1);
     }
 }
 
 /// The font a lookup of `id` hands the game: `found`, or within a tooltip scope a scaled
 /// copy of a body text font.
 pub fn font_for(id: c_int, found: *const FontData) -> *const FontData {
-    let scale = f32::from_bits(TOOLTIP_SCALE.load(Ordering::Relaxed));
-    if TOOLTIP_DEPTH.load(Ordering::Relaxed) == 0 || scale == UNSCALED || found.is_null() || !BODY_FONTS.contains(&id) {
+    let scale = TOOLTIP_SCALE.get();
+    if TOOLTIP_DEPTH.get() == 0 || scale == UNSCALED || found.is_null() || !BODY_FONTS.contains(&id) {
         return found;
     }
     let slot = (id - BODY_FONTS.start()) as usize;
-    // SAFETY: `found` is the game's live entry for `id`; the slots are only touched from the
-    // game's main thread, and the game reads a returned slot before its next lookup of `id`.
-    unsafe {
-        let copy = &mut (*SCALED.0.get())[slot];
-        *copy = found.read().scaled(scale);
-        copy
-    }
+    // SAFETY: `found` is the game's live entry for `id`.
+    let copy = unsafe { found.read() }.scaled(scale);
+    // The game reads a returned slot before its next lookup of `id`.
+    SCALED.with(|slots| {
+        slots[slot].set(copy);
+        slots[slot].as_ptr().cast_const()
+    })
 }
 
 /// How an event box is drawn: a point of its layout lands at `p * k + (tx, ty)`.
@@ -245,14 +237,14 @@ impl BoxRender {
     pub fn enter(choice: usize) -> BoxRender {
         // SAFETY: the game's matrix stack, popped when the guard drops.
         unsafe { (api().push_matrix)() };
-        RENDERING_BOX.store(choice, Ordering::Relaxed);
+        RENDERING_BOX.set(choice);
         BoxRender(())
     }
 }
 
 impl Drop for BoxRender {
     fn drop(&mut self) {
-        RENDERING_BOX.store(0, Ordering::Relaxed);
+        RENDERING_BOX.set(0);
         // SAFETY: pops the matrix `enter` pushed.
         unsafe { (api().pop_matrix)() };
     }
@@ -262,14 +254,14 @@ impl Drop for BoxRender {
 /// records the box's transform and applies it to everything drawn after.
 pub fn frame_drawn(frame: usize, x: i32, y: i32) {
     // SAFETY: RENDERING_BOX only holds a ChoiceBox inside its own OnRender.
-    let Some(choice) = (unsafe { Obj::from_addr(RENDERING_BOX.load(Ordering::Relaxed)) }) else {
+    let Some(choice) = (unsafe { Obj::from_addr(RENDERING_BOX.get()) }) else {
         return;
     };
     let Some(own) = choice.obj(CHOICE_FRAME).filter(|f| f.addr() == frame) else {
         return;
     };
     let r: Rect = own.get(FRAME_RECT);
-    let zoom = BoxZoom::fit(Rect { x: x + r.x, y: y + r.y, ..r }, scale(), columns());
+    let zoom = BoxZoom::fit(Rect { x: x + r.x, y: y + r.y, ..r }, scale(), COLUMNS.get());
     record(choice.addr(), zoom);
     if let Some(z) = zoom {
         // SAFETY: the game's matrix calls, inside the matrix BoxRender pushed.
@@ -281,26 +273,21 @@ pub fn frame_drawn(frame: usize, x: i32, y: i32) {
 }
 
 fn record(choice: usize, zoom: Option<BoxZoom>) {
-    let mut zooms = ZOOMS.lock().unwrap_or_else(|e| e.into_inner());
-    match zooms.iter_mut().find(|(c, _)| *c == choice) {
+    ZOOMS.with_borrow_mut(|zooms| match zooms.iter_mut().find(|(c, _)| *c == choice) {
         Some(entry) => entry.1 = zoom,
         None => zooms.push((choice, zoom)),
-    }
+    });
 }
 
 /// The transform the event box at `choice` last drew with; None when unscaled.
 pub fn box_zoom(choice: usize) -> Option<BoxZoom> {
-    let zooms = ZOOMS.lock().unwrap_or_else(|e| e.into_inner());
-    zooms.iter().find(|(c, _)| *c == choice).and_then(|(_, z)| *z)
+    ZOOMS.with_borrow(|zooms| zooms.iter().find(|(c, _)| *c == choice).and_then(|(_, z)| *z))
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
     use crate::game::offsets::GAME_W;
-
-    /// Serialises the tests that set the scale, which is process-wide.
-    static SCALE_LOCK: Mutex<()> = Mutex::new(());
 
     #[test]
     fn sizes_step_from_what_auto_shows_and_back_to_auto_below_the_smallest() {
@@ -327,9 +314,8 @@ mod tests {
 
     #[test]
     fn lookups_outside_a_tooltip_pass_through() {
-        let _lock = SCALE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
         let font = FontData { h: 12.0, font: 22, size: 19.0, baseline: 12.0, line_height: 17.0 };
-        SCALE.store(1.5f32.to_bits(), Ordering::Relaxed);
+        SCALE.set(1.5);
         assert_eq!(font_for(10, &font), &font as *const _);
         let scope = TooltipScope::enter();
         let scaled = font_for(10, &font);
@@ -337,23 +323,21 @@ mod tests {
         assert_eq!(unsafe { scaled.read() }, font.scaled(1.5));
         assert_eq!(font_for(*BODY_FONTS.end() + 1, &font), &font as *const _);
         drop(scope);
-        SCALE.store(UNSCALED.to_bits(), Ordering::Relaxed);
     }
 
     #[test]
     fn a_tall_tooltip_shrinks_until_it_fits() {
-        let _lock = SCALE_LOCK.lock().unwrap_or_else(|e| e.into_inner());
-        SCALE.store(1.75f32.to_bits(), Ordering::Relaxed);
+        SCALE.set(1.75);
         // A stand-in whose height grows with the scale squared, as wrapped text does.
         let height = |base: f32| {
             move || {
-                let k = f32::from_bits(TOOLTIP_SCALE.load(Ordering::Relaxed));
+                let k = TOOLTIP_SCALE.get();
                 Point { x: 0, y: (base * k * k) as i32 }
             }
         };
         let scope = TooltipScope::enter();
         assert!(measure_tooltip(height(300.0)).y <= TOOLTIP_MAX_H);
-        let settled = f32::from_bits(TOOLTIP_SCALE.load(Ordering::Relaxed));
+        let settled = TOOLTIP_SCALE.get();
         assert!(settled < 1.75 && settled > UNSCALED);
         assert_eq!(measure_tooltip(height(300.0)).y, (300.0 * settled * settled) as i32);
         drop(scope);
@@ -361,7 +345,6 @@ mod tests {
         assert_eq!(measure_tooltip(height(100.0)).y, (100.0 * 1.75 * 1.75) as i32);
         assert_eq!(measure_tooltip(height(1000.0)).y, 1000);
         drop(_next);
-        SCALE.store(UNSCALED.to_bits(), Ordering::Relaxed);
     }
 
     #[test]

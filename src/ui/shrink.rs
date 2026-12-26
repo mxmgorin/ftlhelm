@@ -22,9 +22,8 @@
 //! The frame blit is one textured quad whose texture is frame-sized: the whole draw takes
 //! the filter's key, and `size` maps its texcoords to texels.
 
+use std::cell::{Cell, RefCell};
 use std::ffi::{CStr, c_char, c_int, c_uint};
-use std::sync::Mutex;
-use std::sync::atomic::{AtomicBool, AtomicU32, Ordering};
 
 use crate::config::settings::FILTER_DEFAULT;
 use crate::game::api::api;
@@ -87,14 +86,7 @@ void main() {
 }
 ";
 
-/// Whether the draw in progress is a shrunk frame blit.
-static FILTERING: AtomicBool = AtomicBool::new(false);
-/// The last key handed out for the filter.
-static LAST_FILTER_KEY: AtomicU32 = AtomicU32::new(INVALID_KEY);
-/// Whether shrunk frames are area-averaged, and the unsharp amount, as last configured.
-static ENABLED: AtomicBool = AtomicBool::new(true);
-static SHARPEN: AtomicU32 = AtomicU32::new(sharpen(FILTER_DEFAULT).to_bits());
-
+#[derive(Clone, Copy)]
 enum State {
     Uninstalled,
     /// The generator is in; the filter's uniform ids, and whether its build is confirmed.
@@ -107,7 +99,16 @@ enum State {
     Failed,
 }
 
-static STATE: Mutex<State> = Mutex::new(State::Uninstalled);
+thread_local! {
+    /// Whether the draw in progress is a shrunk frame blit.
+    static FILTERING: Cell<bool> = const { Cell::new(false) };
+    /// The last key handed out for the filter.
+    static LAST_FILTER_KEY: Cell<c_uint> = const { Cell::new(INVALID_KEY) };
+    /// Whether shrunk frames are area-averaged, and the unsharp amount, as last configured.
+    static ENABLED: Cell<bool> = const { Cell::new(true) };
+    static SHARPEN: Cell<f32> = const { Cell::new(sharpen(FILTER_DEFAULT)) };
+    static STATE: RefCell<State> = const { RefCell::new(State::Uninstalled) };
+}
 
 /// The key for a primitive the engine keyed as `key`: marked as the filter's while a shrunk
 /// frame blit draws.
@@ -131,9 +132,9 @@ extern "C" fn shader_key(
 ) -> c_uint {
     // SAFETY: the engine's own key callback with the arguments the engine passed.
     let key = unsafe { (api().default_shader_key)(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) };
-    let key = filter_key(key, FILTERING.load(Ordering::Relaxed));
+    let key = filter_key(key, FILTERING.get());
     if key & FILTER_KEY != 0 {
-        LAST_FILTER_KEY.store(key, Ordering::Relaxed);
+        LAST_FILTER_KEY.set(key);
     }
     key
 }
@@ -153,7 +154,7 @@ extern "C" fn fragment_source(
     a9: c_int,
 ) -> *mut c_char {
     let a = api();
-    if !FILTERING.load(Ordering::Relaxed) {
+    if !FILTERING.get() {
         // SAFETY: the engine's own source callback with the arguments the engine passed.
         return unsafe { (a.default_fragment_source)(a0, a1, a2, a3, a4, a5, a6, a7, a8, a9) };
     }
@@ -192,7 +193,7 @@ fn install() -> State {
 /// Whether the engine built the filter's shaders for the last filtered draw; None while no
 /// draw has asked for the filter's key.
 fn filter_built() -> Option<bool> {
-    let key = LAST_FILTER_KEY.load(Ordering::Relaxed);
+    let key = LAST_FILTER_KEY.get();
     if key == INVALID_KEY {
         return None;
     }
@@ -210,23 +211,24 @@ const fn sharpen(level: i32) -> f32 {
 
 /// Sets the filter level of the blits that follow.
 pub fn configure(level: i32) {
-    ENABLED.store(level >= FILTER_SOFT, Ordering::Relaxed);
-    SHARPEN.store(sharpen(level).to_bits(), Ordering::Relaxed);
+    ENABLED.set(level >= FILTER_SOFT);
+    SHARPEN.set(sharpen(level));
 }
 
 /// Runs `blit`, the game's blit of a `frame_w` x `frame_h` frame, with each screen pixel
 /// averaging the `span` frame pixels per axis it covers; plainly while the filter is off or
 /// unavailable. `blit` must filter the frame smoothly.
 pub fn blit(frame_w: f32, frame_h: f32, span: (f32, f32), blit: impl FnOnce()) {
-    if !ENABLED.load(Ordering::Relaxed) {
+    if !ENABLED.get() {
         return blit();
     }
-    let mut state = STATE.lock().unwrap_or_else(|e| e.into_inner());
-    if let State::Uninstalled = *state {
-        *state = install();
-    }
-    let State::Installed { size, span: span_id, sharpen, confirmed } = *state else {
-        drop(state);
+    let state = STATE.with_borrow_mut(|state| {
+        if let State::Uninstalled = *state {
+            *state = install();
+        }
+        *state
+    });
+    let State::Installed { size, span: span_id, sharpen, confirmed } = state else {
         return blit();
     };
     let a = api();
@@ -234,14 +236,18 @@ pub fn blit(frame_w: f32, frame_h: f32, span: (f32, f32), blit: impl FnOnce()) {
     unsafe {
         (a.set_shader_uniform_vec2)(size, &[frame_w, frame_h]);
         (a.set_shader_uniform_vec2)(span_id, &[span.0, span.1]);
-        (a.set_shader_uniform_float)(sharpen, f32::from_bits(SHARPEN.load(Ordering::Relaxed)));
+        (a.set_shader_uniform_float)(sharpen, SHARPEN.get());
     }
-    FILTERING.store(true, Ordering::Relaxed);
+    FILTERING.set(true);
     blit();
-    FILTERING.store(false, Ordering::Relaxed);
+    FILTERING.set(false);
     if let Some(built) = (!confirmed).then(filter_built).flatten() {
         log!("frame filter: {}", if built { "area average" } else { "failed to build, game's own" });
-        *state = if built { State::Installed { size, span: span_id, sharpen, confirmed: true } } else { State::Failed };
+        STATE.set(if built {
+            State::Installed { size, span: span_id, sharpen, confirmed: true }
+        } else {
+            State::Failed
+        });
     }
 }
 

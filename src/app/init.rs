@@ -1,12 +1,15 @@
-//! Load-time setup: resolves the game from its executable, places the hooks and the engine
-//! patches, and reads the layout.
+//! Load-time setup: resolves the game from its executable and places the hooks and the engine
+//! patches, keeping what it found; the first hook sets up the layer from that on the game's
+//! thread, reading the layout.
 
 use std::path::Path;
+use std::sync::OnceLock;
 
-use super::hooks;
-use super::layer::with_layer;
+use super::hooks::{self, Placed};
+use super::layer::Layer;
 use crate::config::layout::DEFAULT_LAYOUT;
 use crate::config::settings::layout_path;
+use crate::debug::commands::Commands;
 use crate::game::api::{self, Api, SYMBOLS, api};
 use crate::game::offsets::{build_by_id, install_layout};
 use crate::game::patches::{accept_buttons_only_pads, redirect_step_cap};
@@ -22,8 +25,18 @@ const VERSION: &str = env!("CARGO_PKG_VERSION");
 /// Git revision of the build.
 const REV: &str = env!("FTLHELM_REV");
 
-/// Runs at load: resolves the game, places the hooks and reads the files. Stays inactive in
-/// a process that is not the game.
+/// What load found, for the layer made on the game's thread.
+struct Setup {
+    debug: bool,
+    placed: Placed,
+    step_cap: Option<usize>,
+    step_cap_normal: f32,
+}
+
+static SETUP: OnceLock<Setup> = OnceLock::new();
+
+/// Runs at load: resolves the game and places the hooks, keeping what it found for the layer.
+/// Stays inactive in a process that is not the game.
 pub extern "C" fn init() {
     let debug = std::env::var_os(DEBUG_ENV).is_some();
     let Some(exe) = Exe::open() else {
@@ -79,21 +92,30 @@ pub extern "C" fn init() {
     let step_cap = redirect_step_cap(a.fps_loop);
     let pad_scan = accept_buttons_only_pads(a.scan_joystick);
     let sound_recovery = sound::install(&exe, sound_addrs);
-    let mut parts = placed.parts;
+    let mut parts = placed.parts();
     parts.extend([("step cap", step_cap.is_some()), ("pad scan", pad_scan), ("sound recovery", sound_recovery)]);
     let parts: Vec<String> =
         parts.iter().map(|(name, on)| format!("{name} {}", if *on { "on" } else { "off" })).collect();
     log!("active on {}: {}", build.name, parts.join(", "));
-    with_layer(|l| {
-        l.debug = debug;
-        l.touch.hooked = placed.touch;
-        l.actions.step_cap = step_cap;
-        // SAFETY: the float redirect_step_cap placed, holding the game's cap.
-        l.actions.step_cap_normal = step_cap.map_or(0.0, |c| unsafe { (c as *const f32).read() });
-        l.files.path = layout_path();
-        l.load_layout(DEFAULT_LAYOUT, "built-in default");
-        l.poll_files(now_s());
-        l.pad.load_sdl_map();
-        l.cmd = crate::debug::commands::Commands::open();
-    });
+    // SAFETY: the float redirect_step_cap placed, holding the game's cap.
+    let step_cap_normal = step_cap.map_or(0.0, |c| unsafe { (c as *const f32).read() });
+    SETUP.get_or_init(|| Setup { debug, placed, step_cap, step_cap_normal });
+}
+
+/// Sets up a new layer, and the hooks' state on the calling thread, from what load found;
+/// leaves both as they are when load found no game.
+pub fn set_up(l: &mut Layer) {
+    let Some(s) = SETUP.get() else {
+        return;
+    };
+    s.placed.announce();
+    l.debug = s.debug;
+    l.touch.hooked = s.placed.touch();
+    l.actions.step_cap = s.step_cap;
+    l.actions.step_cap_normal = s.step_cap_normal;
+    l.files.path = layout_path();
+    l.load_layout(DEFAULT_LAYOUT, "built-in default");
+    l.poll_files(now_s());
+    l.pad.load_sdl_map();
+    l.cmd = Commands::open();
 }
