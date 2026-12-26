@@ -3,6 +3,7 @@
 //! can raise it.
 
 use crate::sys::elf::le_u32;
+use crate::sys::evdev::{BTN_DPAD_UP, BTN_SOUTH};
 use crate::sys::patch::{JMP_LEN, jmp_code, patch, put_jmp, take_data, take_trampoline, unique_site};
 use crate::sys::util::log;
 
@@ -15,8 +16,6 @@ const STEP_CAP_NEXT: [u8; 4] = [0x66, 0x0f, 0x14, 0xc0];
 /// scan_joystick takes a device without ABS_X/ABS_Y only when it reports BTN_DPAD_UP,
 /// tested as "testb $mask,keybits+BTN_DPAD_UP/8(%rax); je reject" within this many bytes.
 const PAD_TEST_SCAN: usize = 0x200;
-const BTN_DPAD_UP: i64 = 0x220;
-const BTN_SOUTH: i64 = 0x130;
 const TESTB_ABS: [u8; 2] = [0xf6, 0x80];
 const JE_REL32: [u8; 2] = [0x0f, 0x84];
 const TESTB_LEN: usize = 7;
@@ -33,7 +32,7 @@ const CALL_RIP: [u8; 2] = [0xff, 0x15];
 const XI_ALL_DEVICES: u32 = 0;
 const XI_ALL_MASTER_DEVICES: u32 = 1;
 
-fn bit_mask(code: i64) -> u8 {
+fn bit_mask(code: u16) -> u8 {
     1 << (code % 8)
 }
 
@@ -55,7 +54,7 @@ pub fn accept_buttons_only_pads(scan: usize) -> bool {
     let dpad_disp = le_u32(code, site + TESTB_ABS.len()) as i32;
     let je_rel = le_u32(code, site + TESTB_LEN + JE_REL32.len()) as i32;
     let reject = (at as i64 + site_len as i64 + je_rel as i64) as usize;
-    let Ok(south_disp) = i32::try_from(dpad_disp as i64 - BTN_DPAD_UP / 8 + BTN_SOUTH / 8) else {
+    let Ok(south_disp) = i32::try_from(dpad_disp as i64 - i64::from(BTN_DPAD_UP / 8) + i64::from(BTN_SOUTH / 8)) else {
         log!("pad scan: key bitmap out of reach");
         return false;
     };

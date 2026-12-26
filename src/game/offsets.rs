@@ -5,6 +5,7 @@
 use std::sync::OnceLock;
 
 use super::api::Rect;
+use crate::sys::evdev::{BTN_JOYSTICK, BTN_TRIGGER_HAPPY};
 
 /// Offsets that differ between the supported builds.
 pub struct Layout {
@@ -551,11 +552,9 @@ pub const SILJOY_PRODUCT: usize = 12;
 pub const SILJOY_NUM_BUTTONS: usize = 656;
 pub const SILJOY_KEYMAP_LOW: usize = 664;
 pub const SILJOY_KEYMAP_HIGH: usize = 696;
-pub const BTN_JOYSTICK: u16 = 0x120;
-pub const BTN_TRIGGER_HAPPY: u16 = 0x2c0;
 /// SIL's key tables: raw buttons for the codes from BTN_JOYSTICK, then from BTN_TRIGGER_HAPPY.
 pub const SIL_KEYMAP_LOW_LEN: u16 = 32;
-pub const SIL_KEYMAP_HIGH_LEN: u16 = 40;
+const SIL_KEYMAP_HIGH_LEN: u16 = 40;
 
 /// SIL's keymap slot of key code `code`; None for a code outside its button windows.
 pub fn keymap_slot(code: u16) -> Option<usize> {

@@ -2,17 +2,30 @@
 //! that moved from where they rested when the node opened. SIL numbers its device table
 //! by event node, so the node of SIL's device is tried first; its name must match SIL's, else
 //! the other nodes are searched for that name. The node is only queried, never grabbed or
-//! read for events.
+//! read for events. The Linux input codes the crate names live here too.
 
 use std::fs::File;
+use std::ops::RangeInclusive;
 use std::os::fd::AsRawFd;
 
-use crate::sys::util::nul_terminated;
+use super::util::nul_terminated;
 
 /// The event nodes SIL scans.
 const EVENT_NODES: i32 = 32;
 const EV_ABS: u64 = 0x03;
 const ABS_CNT: usize = 0x40;
+pub const ABS_X: u16 = 0x00;
+pub const ABS_Y: u16 = 0x01;
+pub const ABS_RX: u16 = 0x03;
+pub const ABS_RY: u16 = 0x04;
+/// ABS_HAT0X to ABS_HAT3Y, which SDL numbers as hats.
+pub const ABS_HATS: RangeInclusive<u16> = 0x10..=0x17;
+pub const KEY_VOLUMEDOWN: u16 = 114;
+pub const KEY_VOLUMEUP: u16 = 115;
+pub const BTN_JOYSTICK: u16 = 0x120;
+pub const BTN_SOUTH: u16 = 0x130;
+pub const BTN_DPAD_UP: u16 = 0x220;
+pub const BTN_TRIGGER_HAPPY: u16 = 0x2c0;
 const NAME_LEN: usize = 256;
 
 /// The asm-generic ioctl encoding, shared by x86-64 and arm64.

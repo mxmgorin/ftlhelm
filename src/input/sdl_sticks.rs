@@ -2,8 +2,8 @@
 //! a stick on other axes than SIL reads it from. The axes are queried on the pad's event node
 //! each frame and scaled as SIL scales its own: a stick to -1..1, a trigger from -1 at rest.
 
-use crate::input::evdev::{Axis, EventNode};
 use crate::input::sdl_map::{self, AXES, MappedAxis, STICK_AXES};
+use crate::sys::evdev::{Axis, EventNode};
 
 /// A stick axis must rest within this of its centre, scaled, for the mapping to take over.
 const CENTRED: f32 = 0.5;

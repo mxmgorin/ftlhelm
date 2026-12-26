@@ -8,9 +8,9 @@
 
 use crate::app::layer::Layer;
 use crate::game::api::api;
-use crate::input::evdev::EventNode;
 use crate::input::pad::{PadFrame, STICK_KEY_ON};
 use crate::input::sdl_sticks::TRIGGER_REST;
+use crate::sys::evdev::EventNode;
 use crate::sys::util::log;
 
 /// The sticks traced: both sticks, then the triggers as one more.
@@ -128,7 +128,7 @@ mod tests {
     use super::*;
     use crate::config::layout::SIL_BUTTONS;
     use crate::game::fake::{FakePad, set_pad, with_game};
-    use crate::game::offsets::BTN_JOYSTICK;
+    use crate::sys::evdev::BTN_JOYSTICK;
 
     const NONE: [usize; 0] = [];
 

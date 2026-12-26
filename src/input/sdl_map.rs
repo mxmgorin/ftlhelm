@@ -8,21 +8,11 @@
 //! takes the one whose GUID carries its vendor and product, its own name breaking a tie; one
 //! whose GUID carries none serves any pad.
 
-use std::ops::RangeInclusive;
-
 use crate::config::layout::SIL_BUTTONS;
-use crate::game::offsets::BTN_JOYSTICK;
+use crate::sys::evdev::{ABS_HATS, ABS_RX, ABS_RY, ABS_X, ABS_Y, BTN_JOYSTICK, KEY_VOLUMEDOWN, KEY_VOLUMEUP};
 
-const KEY_VOLUMEDOWN: u16 = 114;
-const KEY_VOLUMEUP: u16 = 115;
 /// The volume keys, in VOLUME_LABELS order.
 const VOLUME_KEYS: [u16; 2] = [KEY_VOLUMEDOWN, KEY_VOLUMEUP];
-const ABS_X: u16 = 0x00;
-const ABS_Y: u16 = 0x01;
-const ABS_RX: u16 = 0x03;
-const ABS_RY: u16 = 0x04;
-/// ABS_HAT0X to ABS_HAT3Y, which SDL numbers as hats.
-const ABS_HATS: RangeInclusive<u16> = 0x10..=0x17;
 
 /// Mapping labels of the SIL buttons, in `Input` order.
 const BUTTON_LABELS: [&str; SIL_BUTTONS] = [

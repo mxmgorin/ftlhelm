@@ -13,10 +13,10 @@ use crate::game::offsets::{
     SILJOY_NUM_BUTTONS, SILJOY_PRODUCT, SILJOY_SIZE, SILJOY_VENDOR, keymap_slot,
 };
 use crate::game::state;
-use crate::input::evdev::EventNode;
 use crate::input::sdl_map::{self, AXES, AXIS_LABELS, MappedAxis, Resolved, SdlMap};
 use crate::input::sdl_sticks::{Kept, SdlSticks};
 use crate::input::zones::ship_center;
+use crate::sys::evdev::EventNode;
 use crate::sys::util::{log, nul_terminated};
 use crate::ui::overlay::{Notice, PAD_LOST_NOTICE};
 
