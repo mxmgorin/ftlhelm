@@ -5,7 +5,6 @@ use crate::app::layer::Layer;
 use crate::config::layout::{Action, Binding, Builtin, INPUT_COUNT, Input, Layout, MAX_STATES, Slot, SlotMode, State};
 use crate::config::settings::{AUTOPAUSE_KEY, tunable};
 use crate::game::actions::{self, MouseButton, key_down, key_up, set_shift, tap_key, toggle_pause};
-use crate::game::api::api;
 use crate::game::offsets::*;
 use crate::game::state;
 use crate::input::zones::ZoneKind;
@@ -329,10 +328,7 @@ impl Layer {
             // The right button cancels targeting.
             self.click_tap(MouseButton::Right);
         } else if state::any_crew_selected() {
-            if let Some(gui) = state::gui() {
-                // SAFETY: ClearSelectedCrew on the GUI's CrewControl.
-                unsafe { (api().clear_crew)(gui.at(GUI_CREW_CONTROL).ptr()) };
-            }
+            actions::clear_crew_selection();
         } else if state::open_tabbed().is_some() || state::choice_open() || state::star_map_open() {
             tap_key(KEY_ESCAPE, false);
         } else {

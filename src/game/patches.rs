@@ -38,7 +38,9 @@ fn bit_mask(code: u16) -> u8 {
 
 /// Makes scan_joystick also take a device reporting BTN_SOUTH, a pad with neither sticks
 /// nor D-pad buttons; returns false with the reason logged when the test is not found.
-pub fn accept_buttons_only_pads(scan: usize) -> bool {
+/// # Safety
+/// `scan` is the game's scan_joystick, which no thread runs yet.
+pub unsafe fn accept_buttons_only_pads(scan: usize) -> bool {
     let site_len = TESTB_LEN + JE_LEN;
     let mask = bit_mask(BTN_DPAD_UP);
     // SAFETY: the scan stays within the start of scan_joystick's code.
@@ -81,13 +83,16 @@ pub fn accept_buttons_only_pads(scan: usize) -> bool {
         put_jmp(p, reject);
         put_jmp(accept, at + site_len);
     }
-    patch("pad scan", at, &jmp_code(at, t, site_len))
+    // SAFETY: the test lies in scan_joystick's idle code.
+    unsafe { patch("pad scan", at, &jmp_code(at, t, site_len)) }
 }
 
 /// Makes sys_graphics_init look for a touchscreen among all input devices: a master device
 /// carries the classes of the device used last. `query` is its XIQueryDevice pointer's
 /// address; returns false with the reason logged when the query is not found.
-pub fn query_all_touch_devices(graphics_init: usize, query: usize) -> bool {
+/// # Safety
+/// `graphics_init` is the game's sys_graphics_init, which no thread runs yet.
+pub unsafe fn query_all_touch_devices(graphics_init: usize, query: usize) -> bool {
     let imm_len = std::mem::size_of::<u32>();
     let (mov_esi_len, mov_rdi_len) = (1 + imm_len, MOV_RDI_RIP.len() + std::mem::size_of::<i32>());
     let call_at = mov_esi_len + mov_rdi_len;
@@ -105,12 +110,31 @@ pub fn query_all_touch_devices(graphics_init: usize, query: usize) -> bool {
     }) else {
         return false;
     };
-    patch("touch scan", graphics_init + site + 1, &XI_ALL_DEVICES.to_le_bytes())
+    // SAFETY: the immediate lies in sys_graphics_init's idle code.
+    unsafe { patch("touch scan", graphics_init + site + 1, &XI_ALL_DEVICES.to_le_bytes()) }
+}
+
+/// CFPS::OnLoop's step cap, as the float of the data page its load reads.
+#[derive(Clone, Copy, Debug)]
+pub struct StepCap(usize);
+
+impl StepCap {
+    pub fn get(self) -> f32 {
+        // SAFETY: the float redirect_step_cap placed in the data page, mapped for good.
+        unsafe { (self.0 as *const f32).read() }
+    }
+
+    pub fn set(self, cap: f32) {
+        // SAFETY: as for `get`; the data page stays writable.
+        unsafe { (self.0 as *mut f32).write(cap) };
+    }
 }
 
 /// Points CFPS::OnLoop's step cap load at a float of the data page, so the fast speed can
-/// raise the cap; returns that float's address, or None with the reason logged.
-pub fn redirect_step_cap(fps_loop: usize) -> Option<usize> {
+/// raise the cap; returns that float, or None with the reason logged.
+/// # Safety
+/// `fps_loop` is the game's CFPS::OnLoop, which no thread runs yet.
+pub unsafe fn redirect_step_cap(fps_loop: usize) -> Option<StepCap> {
     let insn = STEP_CAP_LOAD.len() + std::mem::size_of::<i32>();
     // SAFETY: the scan stays within the start of CFPS::OnLoop's code.
     let code = unsafe { std::slice::from_raw_parts(fps_loop as *const u8, STEP_CAP_SCAN) };
@@ -130,7 +154,8 @@ pub fn redirect_step_cap(fps_loop: usize) -> Option<usize> {
     // SAFETY: cap is the game's constant; redirected lies in the writable data page.
     unsafe { (redirected as *mut f32).write((cap as *const f32).read()) };
     let rel = (redirected as i64 - next as i64) as i32;
-    patch("step cap", disp_at, &rel.to_le_bytes()).then_some(redirected)
+    // SAFETY: the displacement lies in CFPS::OnLoop's idle code.
+    unsafe { patch("step cap", disp_at, &rel.to_le_bytes()) }.then_some(StepCap(redirected))
 }
 
 #[cfg(test)]
@@ -166,11 +191,14 @@ mod tests {
         code.extend_from_slice(&((query - next) as i32).to_le_bytes());
         // SAFETY: the mapping is writable and holds the site.
         unsafe { std::ptr::copy_nonoverlapping(code.as_ptr(), (func + site) as *mut u8, code.len()) };
-        assert!(!query_all_touch_devices(func, query + 1), "another pointer's call is no match");
-        assert!(query_all_touch_devices(func, query));
+        // SAFETY: the mapping stands in for sys_graphics_init; no thread runs it.
+        assert!(!unsafe { query_all_touch_devices(func, query + 1) }, "another pointer's call is no match");
+        // SAFETY: as above.
+        assert!(unsafe { query_all_touch_devices(func, query) });
         // SAFETY: the immediate lies in the mapping.
         assert_eq!(unsafe { ((func + site + 1) as *const u32).read_unaligned() }, XI_ALL_DEVICES);
-        assert!(!query_all_touch_devices(func, query), "patched once");
+        // SAFETY: as above.
+        assert!(!unsafe { query_all_touch_devices(func, query) }, "patched once");
         // SAFETY: unmaps the mapping made above.
         unsafe { libc::munmap(page, pages * len) };
     }

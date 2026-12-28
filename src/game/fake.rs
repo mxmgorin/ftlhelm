@@ -638,7 +638,8 @@ struct AppReset;
 
 impl Drop for AppReset {
     fn drop(&mut self) {
-        state::set_app(std::ptr::null_mut());
+        // SAFETY: null stands for no CApp.
+        unsafe { state::set_app(std::ptr::null_mut()) };
     }
 }
 
@@ -675,7 +676,8 @@ pub fn with_game<R>(f: impl FnOnce(&mut Game) -> R) -> R {
     let app = arena.alloc(APP_SIZE);
     let gui = arena.alloc(GUI_SIZE);
     app.set(CAPP_GUI, gui.addr());
-    state::set_app(app.ptr());
+    // SAFETY: the stand-in CApp, live until AppReset clears it.
+    unsafe { state::set_app(app.ptr()) };
     // SAFETY: the leaked block of STATICS_SIZE bytes.
     let mouse = unsafe { Obj::from_addr(statics.shared) }.expect("a leaked block is non-null");
     let mut game = Game { arena, app, gui, mouse };

@@ -14,7 +14,22 @@ thread_local! {
     static APP: Cell<Ptr> = const { Cell::new(std::ptr::null_mut()) };
 }
 
-pub fn set_app(app: Ptr) {
+/// Whether the engine found a touchscreen and so takes touches as touches.
+pub fn touchscreen_present() -> bool {
+    // SAFETY: the engine's flag, set once the display is open.
+    unsafe { (api().touchscreen_present as *const u8).read() != 0 }
+}
+
+/// The id of `ship`'s room at point (`x`, `y`) of the ship; negative for none.
+pub fn room_at(ship: Obj, x: i32, y: i32) -> i32 {
+    // SAFETY: Ship::GetSelectedRoomId on a ship of the game.
+    unsafe { (api().selected_room)(ship.ptr(), x, y, false) }
+}
+
+/// Records the game's CApp for the readers here.
+/// # Safety
+/// `app` is null or a CApp that stays live until the next call.
+pub unsafe fn set_app(app: Ptr) {
     APP.set(app);
 }
 

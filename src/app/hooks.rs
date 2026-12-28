@@ -104,7 +104,8 @@ thread_local! {
 }
 
 extern "C" fn onloop_hook(app: Ptr) {
-    state::set_app(app);
+    // SAFETY: the CApp the game runs, live while it runs.
+    unsafe { state::set_app(app) };
     let t = now_s();
     let fps_on = with_layer(|l| {
         let _phase = crash::enter(Phase::OnLoop);
@@ -542,6 +543,8 @@ pub fn place_all(a: &Api) -> Option<Placed> {
         return None;
     }
     let on = place_hooks(a);
-    let touch_scan = on[Feature::Touch as usize] && query_all_touch_devices(a.graphics_init, a.xi_query_device);
+    // SAFETY: the game's sys_graphics_init, which no thread runs before its main.
+    let touch_scan =
+        on[Feature::Touch as usize] && unsafe { query_all_touch_devices(a.graphics_init, a.xi_query_device) };
     Some(Placed { on, touch_scan })
 }

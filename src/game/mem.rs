@@ -30,13 +30,14 @@ impl Obj {
         unsafe { Obj::from_ptr(addr as *const c_void) }
     }
 
-    /// Entry `index` of a game table of `size`-byte entries; None for a negative index.
+    /// Entry `index` of a game table of `len` entries of `size` bytes; None for an index
+    /// outside it.
     /// # Safety
-    /// A non-negative `index` must lie within the table at `base`.
-    pub unsafe fn table_entry(base: usize, index: i32, size: usize) -> Option<Obj> {
-        let at = base + usize::try_from(index).ok()? * size;
-        // SAFETY: the caller keeps a non-negative index within the table.
-        unsafe { Obj::from_addr(at) }
+    /// `base` holds such a table.
+    pub unsafe fn table_entry(base: usize, index: i32, len: usize, size: usize) -> Option<Obj> {
+        let index = usize::try_from(index).ok().filter(|&i| i < len)?;
+        // SAFETY: an entry of the caller's table.
+        unsafe { Obj::from_addr(base + index * size) }
     }
 
     pub fn ptr(self) -> Ptr {
@@ -173,13 +174,15 @@ mod tests {
     }
 
     #[test]
-    fn a_table_entry_needs_a_non_negative_index() {
+    fn a_table_entry_needs_an_index_within_the_table() {
         let mut arena = Arena::default();
         let table = arena.alloc(3 * PTR);
-        // SAFETY: an index within the table.
-        assert_eq!(unsafe { Obj::table_entry(table.addr(), 2, PTR) }, Some(table.at(2 * PTR)));
-        // SAFETY: a negative index reads nothing.
-        assert_eq!(unsafe { Obj::table_entry(table.addr(), -1, PTR) }, None);
+        // SAFETY: a table of three pointer-sized entries.
+        assert_eq!(unsafe { Obj::table_entry(table.addr(), 2, 3, PTR) }, Some(table.at(2 * PTR)));
+        // SAFETY: as above.
+        assert_eq!(unsafe { Obj::table_entry(table.addr(), -1, 3, PTR) }, None);
+        // SAFETY: as above.
+        assert_eq!(unsafe { Obj::table_entry(table.addr(), 3, 3, PTR) }, None);
     }
 
     #[test]

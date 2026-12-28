@@ -3,6 +3,7 @@ pub mod api;
 #[cfg(test)]
 pub mod fake;
 pub mod hotkey_screen;
+pub mod joystick;
 pub mod mem;
 pub mod offsets;
 pub mod patches;

@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 use std::time::SystemTime;
 
 use crate::config::layout::{CONFIG_SECTION, DEFAULT_LAYOUT};
+use crate::game::joystick::FULL_STRENGTH;
 use crate::sys::util::{clampf, log};
 
 const LAYOUT_ENV: &str = "FTLHELM_LAYOUT";
@@ -113,7 +114,7 @@ pub const FILTER_DEFAULT: i32 = 3;
 pub const FILTER_MAX: i32 = 5;
 /// The engine's pulse strength at `rumble` 1; `rumble` reaches the engine's full strength.
 pub const RUMBLE_STRENGTH: f32 = 0.4;
-pub const RUMBLE_MAX: f32 = 1.0 / RUMBLE_STRENGTH;
+pub const RUMBLE_MAX: f32 = FULL_STRENGTH / RUMBLE_STRENGTH;
 /// Seconds between the focus steps of a held direction at each `focus_repeat` level, slowest first.
 pub const FOCUS_REPEAT_S: [f64; 3] = [0.3, 0.2, 0.12];
 

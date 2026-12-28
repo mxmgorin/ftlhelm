@@ -6,11 +6,11 @@ use crate::config::layout::{INPUT_COUNT, Input, SIL_BUTTONS, SLOT_COUNT, Slot, S
 use crate::config::settings::{AUTOPAUSE_AIM, FLICK_OFF, FOCUS_REPEAT_S, RUMBLE_STRENGTH, SWAP_AB, SWAP_XY};
 use crate::debug::pad_log::PadTrace;
 use crate::game::actions::{mouse_move, toggle_pause};
-use crate::game::api::api;
+use crate::game::joystick::{self, Pad};
 use crate::game::mem::Obj;
 use crate::game::offsets::{
-    EVDEV_INFO_SIZE, EVDEV_KEY_BITS, EVDEV_KEY_CODES, EVDEV_NAME, EVDEV_NAME_LEN, SIL_TABLE_LEN, SILJOY_EVENT_DEV,
-    SILJOY_NUM_BUTTONS, SILJOY_PRODUCT, SILJOY_SIZE, SILJOY_VENDOR, keymap_slot,
+    EVDEV_KEY_BITS, EVDEV_KEY_CODES, EVDEV_NAME, EVDEV_NAME_LEN, SIL_TABLE_LEN, SILJOY_EVENT_DEV, SILJOY_NUM_BUTTONS,
+    SILJOY_PRODUCT, SILJOY_VENDOR, keymap_slot,
 };
 use crate::game::state;
 use crate::input::sdl_map::{self, AXES, AXIS_LABELS, MappedAxis, Resolved, SdlMap};
@@ -180,16 +180,9 @@ fn each(pads: PadSet) -> impl Iterator<Item = i32> {
     (0..SIL_TABLE_LEN as i32).filter(move |&dev| pads & bit(dev) != 0)
 }
 
-fn joystick(dev: i32) -> Option<Obj> {
-    // SAFETY: SIL's pad table, indexed by a connected pad.
-    unsafe { Obj::table_entry(api().sil_joysticks, dev, SILJOY_SIZE) }
-}
-
-/// The key codes of pad `joy`'s input device, ascending; empty when SIL has none.
-fn key_codes(joy: Obj) -> Vec<u16> {
-    // SAFETY: SIL's device table, indexed by the pad's device.
-    let Some(info) = (unsafe { Obj::table_entry(api().sil_event_info, joy.i32(SILJOY_EVENT_DEV), EVDEV_INFO_SIZE) })
-    else {
+/// The key codes of `pad`'s input device, ascending; empty when SIL has none.
+fn key_codes(pad: Pad) -> Vec<u16> {
+    let Some(info) = pad.device() else {
         return Vec::new();
     };
     let bits: [u8; EVDEV_KEY_CODES / 8] = info.get(EVDEV_KEY_BITS);
@@ -212,38 +205,27 @@ fn button_list(raw: impl Fn(Input) -> i32) -> String {
     LOGGED_BUTTONS.iter().map(|&i| format!("{}={}", i.ini_name(), raw(i))).collect::<Vec<_>>().join(" ")
 }
 
-/// Whether pad `dev` is connected.
-fn pad_connected(dev: i32) -> bool {
-    let a = api();
-    // SAFETY: the engine's pad count, and its query on an index below it.
-    unsafe { dev < (a.joy_count)() && (a.joy_connected)(dev) != 0 }
-}
-
 /// Whether a frame of a pad holds a SIL button or a D-pad direction down.
 fn holds_press(p: &PadFrame) -> bool {
     p.down[..SIL_BUTTONS].iter().any(|&d| d) || p.dpad != [0, 0]
 }
 
-/// Whether a button or D-pad direction of a connected pad is down.
-fn any_button_down(dev: i32) -> bool {
-    let a = api();
-    let buttons = joystick(dev).map_or(0, |j| j.i32(SILJOY_NUM_BUTTONS));
-    let (mut x, mut y) = (0, 0);
-    // SAFETY: the engine's queries on a connected pad, its buttons below its count.
-    unsafe {
-        (a.joy_read_dpad)(dev, &mut x, &mut y);
-        x != 0 || y != 0 || (0..buttons).any(|b| (a.joy_button_state)(dev, b) != 0)
-    }
+/// Whether a button or D-pad direction of `pad` is down.
+fn any_button_down(pad: Pad) -> bool {
+    let buttons = pad.entry().map_or(0, |j| j.i32(SILJOY_NUM_BUTTONS));
+    pad.dpad() != [0, 0] || (0..buttons).any(|b| pad.button_down(b))
 }
 
 /// A connected pad's device name, vendor and product.
 fn identity(dev: i32) -> (String, u16, u16) {
-    let Some(joy) = joystick(dev) else {
+    let Some(pad) = Pad::connected(dev) else {
         return (String::new(), 0, 0);
     };
-    // SAFETY: SIL's device table, indexed by the pad's device.
-    let info = unsafe { Obj::table_entry(api().sil_event_info, joy.i32(SILJOY_EVENT_DEV), EVDEV_INFO_SIZE) };
-    let name = info.map_or_else(String::new, |info| nul_terminated(&info.get::<[u8; EVDEV_NAME_LEN]>(EVDEV_NAME)));
+    let Some(joy) = pad.entry() else {
+        return (String::new(), 0, 0);
+    };
+    let name =
+        pad.device().map_or_else(String::new, |info| nul_terminated(&info.get::<[u8; EVDEV_NAME_LEN]>(EVDEV_NAME)));
     (name, joy.get(SILJOY_VENDOR), joy.get(SILJOY_PRODUCT))
 }
 
@@ -258,13 +240,6 @@ pub fn toggled_mode(slot: Slot, layout_mode: SlotMode, free_cursor: bool) -> Slo
         (_, _, true) => SlotMode::Mouse,
         (_, _, false) => SlotMode::Flick,
     }
-}
-
-fn read_stick(dev: i32, stick: i32) -> [f32; 2] {
-    let (mut x, mut y) = (0.0f32, 0.0f32);
-    // SAFETY: the engine writes both axes of a stick of a connected pad.
-    unsafe { (api().joy_read_stick)(dev, stick, &mut x, &mut y) };
-    [x, y]
 }
 
 /// The mapped axes as `label=code`, `~` after an inverted one, -1 for none.
@@ -323,7 +298,10 @@ impl PadState {
         if self.sdl.is_empty() {
             return;
         }
-        let Some(joy) = joystick(dev) else {
+        let Some(pad) = Pad::connected(dev) else {
+            return;
+        };
+        let Some(joy) = pad.entry() else {
             return;
         };
         let event_dev = joy.i32(SILJOY_EVENT_DEV);
@@ -337,7 +315,7 @@ impl PadState {
             self.resolved = Some(((dev, event_dev), None));
             return;
         };
-        let codes = key_codes(joy);
+        let codes = key_codes(pad);
         if codes.is_empty() {
             return;
         }
@@ -364,17 +342,18 @@ impl PadState {
         if let Some(s) = self.sticks_for(dev) {
             return s.read();
         }
-        // SAFETY: the engine's stick count of a connected pad.
-        let triggers = (unsafe { (api().joy_num_sticks)(dev) } > TRIGGER_STICK).then(|| read_stick(dev, TRIGGER_STICK));
-        ([read_stick(dev, LEFT_STICK), read_stick(dev, RIGHT_STICK)], triggers)
+        let Some(pad) = Pad::connected(dev) else {
+            return ([[0.0; 2]; 2], None);
+        };
+        let triggers = (pad.stick_count() > TRIGGER_STICK).then(|| pad.stick(TRIGGER_STICK));
+        ([pad.stick(LEFT_STICK), pad.stick(RIGHT_STICK)], triggers)
     }
 
     /// How many sticks of frame `p` pad `dev` has, its triggers counted as one.
     pub fn stick_count(&self, dev: i32, p: &PadFrame) -> usize {
         let sticks = match self.sticks_for(dev) {
             Some(_) => p.stick.len(),
-            // SAFETY: the engine's stick count of a connected pad.
-            None => unsafe { (api().joy_num_sticks)(dev) }.clamp(0, p.stick.len() as i32) as usize,
+            None => Pad::connected(dev).map_or(0, Pad::stick_count).clamp(0, p.stick.len() as i32) as usize,
         };
         sticks + p.triggers.is_some() as usize
     }
@@ -426,13 +405,14 @@ impl PadState {
     /// Starts a trace for each connected pad without one for its pad and device.
     fn follow_traces(&mut self, connected: PadSet) {
         for dev in each(connected) {
-            let joy = joystick(dev);
+            let pad = Pad::connected(dev);
+            let joy = pad.and_then(Pad::entry);
             let key = (dev, joy.map_or(-1, |j| j.i32(SILJOY_EVENT_DEV)));
             if self.traces.iter().any(|t| t.key == key) {
                 continue;
             }
             self.traces.retain(|t| t.key.0 != dev);
-            let codes = joy.map_or_else(Vec::new, key_codes);
+            let codes = pad.map_or_else(Vec::new, key_codes);
             let buttons = joy.map_or_else(Vec::new, |j| raw_buttons(j, &codes));
             self.traces.push(PadTrace::new(key, &identity(dev).0, &codes, buttons));
         }
@@ -440,13 +420,14 @@ impl PadState {
 
     /// Reads the engine's mapping of the pad's SIL buttons, once per pad and device.
     fn resolve_sil_mapping(&mut self, dev: i32) {
-        let key = (dev, joystick(dev).map_or(-1, |j| j.i32(SILJOY_EVENT_DEV)));
+        let Some(pad) = Pad::connected(dev) else {
+            return;
+        };
+        let key = (dev, pad.entry().map_or(-1, |j| j.i32(SILJOY_EVENT_DEV)));
         if self.sil_mapping.is_some_and(|(k, _)| k == key) {
             return;
         }
-        let a = api();
-        // SAFETY: the engine's button mapping on a connected pad.
-        let mapping: [i32; SIL_BUTTONS] = std::array::from_fn(|b| unsafe { (a.joy_button_mapping)(dev, b as i32) });
+        let mapping: [i32; SIL_BUTTONS] = std::array::from_fn(|b| pad.button_mapping(b as i32));
         log!("engine map on pad {dev}: {}", button_list(|i| mapping[i as usize]));
         self.sil_mapping = Some((key, mapping));
     }
@@ -455,17 +436,13 @@ impl PadState {
     /// to one starting a press while it has none down; a lost one to the first left.
     /// `active_held` stands in for the active pad's own scan, read from its frame.
     fn follow_pads(&mut self, active_held: Option<bool>) -> PadChange {
-        let a = api();
-        // SAFETY: the engine's pad count.
-        let count = unsafe { (a.joy_count)() }.clamp(0, SIL_TABLE_LEN as i32);
         let (mut connected, mut down) = (0, 0);
-        for dev in 0..count {
-            // SAFETY: the engine's joystick queries take any index below the count.
-            if unsafe { (a.joy_connected)(dev) } != 0 {
+        for dev in 0..joystick::count() {
+            if let Some(pad) = Pad::connected(dev) {
                 connected |= bit(dev);
                 let held = match active_held {
                     Some(held) if Some(dev) == self.index => held,
-                    _ => any_button_down(dev),
+                    _ => any_button_down(pad),
                 };
                 if held {
                     down |= bit(dev);
@@ -510,7 +487,7 @@ impl Layer {
     /// pad pauses the ship view; `dt` ages the notices.
     pub fn poll_pad(&mut self, dt: f32) -> PadFrame {
         // The active pad first: whether it holds a press decides a handover.
-        let was = self.pad.index.filter(|&dev| pad_connected(dev));
+        let was = self.pad.index.filter(|&dev| Pad::connected(dev).is_some());
         let first = was.map(|dev| self.read_active(dev));
         let change = self.pad.follow_pads(first.as_ref().map(holds_press));
         self.age_notice(dt, change.pressed);
@@ -553,14 +530,14 @@ impl Layer {
     }
 
     fn read_pad(&self, dev: i32) -> PadFrame {
-        let a = api();
         let mut p = PadFrame::default();
+        let Some(pad) = Pad::connected(dev) else {
+            return p;
+        };
         let sdl = self.pad.sdl_for(dev);
         let raw_button = |b: usize| self.pad.raw_for(dev, b);
-        // SAFETY: the engine's button queries on a connected pad.
-        let pressed = |raw: i32| raw >= 0 && unsafe { (a.joy_button_state)(dev, raw) } != 0;
         for (b, down) in p.down[..SIL_BUTTONS].iter_mut().enumerate() {
-            *down = pressed(raw_button(b));
+            *down = pad.button_down(raw_button(b));
         }
         if sdl.is_none() {
             let read = p.down;
@@ -577,15 +554,14 @@ impl Layer {
                 }
             }
         }
-        // SAFETY: the engine writes both D-pad axes.
-        unsafe { (a.joy_read_dpad)(dev, &mut p.dpad[0], &mut p.dpad[1]) };
+        p.dpad = pad.dpad();
         p.down[Input::DpadLeft as usize] = p.dpad[0] < 0;
         p.down[Input::DpadRight as usize] = p.dpad[0] > 0;
         p.down[Input::DpadUp as usize] = p.dpad[1] < 0;
         p.down[Input::DpadDown as usize] = p.dpad[1] > 0;
         if let Some(r) = sdl {
             for (k, raw) in r.dpad.iter().enumerate() {
-                p.down[Input::DpadLeft as usize + k] |= pressed(raw.unwrap_or(-1));
+                p.down[Input::DpadLeft as usize + k] |= pad.button_down(raw.unwrap_or(-1));
             }
             let axis = |neg: Input, pos: Input| p.down[pos as usize] as i32 - p.down[neg as usize] as i32;
             p.dpad = [axis(Input::DpadLeft, Input::DpadRight), axis(Input::DpadUp, Input::DpadDown)];
@@ -610,10 +586,8 @@ impl Layer {
     }
 
     fn rumble_for(&self, seconds: f32) {
-        if let (true, Some(dev)) = (self.cfg.rumble > 0.0, self.pad.index) {
-            let s = self.cfg.rumble * RUMBLE_STRENGTH;
-            // SAFETY: the engine's rumble on a connected pad.
-            unsafe { (api().joy_rumble)(dev, s, s, seconds) };
+        if let (true, Some(pad)) = (self.cfg.rumble > 0.0, self.pad.index.and_then(Pad::connected)) {
+            pad.rumble(self.cfg.rumble * RUMBLE_STRENGTH, seconds);
         }
     }
 

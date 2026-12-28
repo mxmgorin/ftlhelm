@@ -414,7 +414,7 @@ mod tests {
     use super::*;
     use crate::config::layout::{Builtin, Input};
     use crate::game::api::Point;
-    use crate::game::fake::{Call, Game, WEAPON_SIZE, calls, with_game};
+    use crate::game::fake::{Call, FakePad, Game, WEAPON_SIZE, calls, set_pad, with_game};
     use crate::input::bindings::Source;
     use std::mem::size_of;
 
@@ -672,6 +672,7 @@ mod tests {
             let mut l = Layer::default();
             placed(g, &mut l, 80);
             l.update_beam();
+            set_pad(FakePad { index: Some(0), ..FakePad::default() });
             l.pad.index = Some(0);
             assert!(l.press_beam());
             calls();

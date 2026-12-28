@@ -7,7 +7,7 @@
 //! stops polling once every button and direction has logged.
 
 use crate::app::layer::Layer;
-use crate::game::api::api;
+use crate::game::joystick::Pad;
 use crate::input::pad::{PadFrame, STICK_KEY_ON};
 use crate::input::sdl_sticks::TRIGGER_REST;
 use crate::sys::evdev::EventNode;
@@ -85,7 +85,6 @@ impl Layer {
     /// Logs what pad `dev` has not logged yet: the first press of each raw button and the
     /// first push of each stick direction in its frame `p`.
     pub fn trace_pad(&mut self, dev: i32, p: &PadFrame) {
-        let a = api();
         let Some(i) = self.pad.traces.iter().position(|t| t.key.0 == dev) else {
             return;
         };
@@ -94,8 +93,10 @@ impl Layer {
         if t.done() {
             return;
         }
-        // SAFETY: the engine's button query on a connected pad.
-        let down = |raw: i32| unsafe { (a.joy_button_state)(dev, raw) } != 0;
+        let Some(pad) = Pad::connected(dev) else {
+            return;
+        };
+        let down = |raw: i32| pad.button_down(raw);
         let pressed: Vec<(usize, i32, u16)> = (t.buttons.iter().enumerate())
             .filter(|&(n, &(raw, _))| !t.logged_buttons[n] && down(raw))
             .map(|(n, &(raw, code))| (n, raw, code))

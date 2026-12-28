@@ -25,7 +25,6 @@ use crate::game::mem::Obj;
 use crate::game::offsets::*;
 use crate::game::state;
 use crate::input::bindings::Source;
-use crate::input::touch;
 use crate::sys::util::{clampf, log};
 
 /// CrewAnimation::RenderIcon draws the face small, centred on the origin.
@@ -564,7 +563,7 @@ impl Layer {
         let narrow = zoom::narrower_than_frame();
         let autopause = self.cfg.autopause;
         let swaps = self.face_swaps_apply();
-        let touchscreen = touch::touchscreen_present();
+        let touchscreen = state::touchscreen_present();
         for pl in &mut self.wheel.plates {
             if let Some(Action::Set(i)) = pl.action {
                 show_tuning(pl, self.cfg.tuning(i));
@@ -829,9 +828,8 @@ impl Layer {
                 };
                 if dir > 0 {
                     tap_key(code, state::any_crew_selected());
-                } else if let Some(gui) = state::gui() {
-                    // SAFETY: DeselectCrew on the GUI's CrewControl with one of its crew.
-                    unsafe { (api().deselect_crew)(gui.at(GUI_CREW_CONTROL).ptr(), member.ptr()) };
+                } else {
+                    actions::deselect_crew(member);
                 }
             }
             WheelKind::Power | WheelKind::Systems | WheelKind::Action => {

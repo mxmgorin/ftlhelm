@@ -7,8 +7,8 @@ use std::os::unix::fs::OpenOptionsExt;
 use crate::app::layer::Layer;
 use crate::config::layout::{Input, Slot, SlotMode};
 use crate::game::actions::{MouseButton, key_down, key_up, shift_count};
-use crate::game::api::api;
 use crate::game::offsets::*;
+use crate::game::patches::StepCap;
 use crate::game::state;
 use crate::input::bindings::Source;
 use crate::input::touch::TouchPhase;
@@ -66,8 +66,7 @@ impl Layer {
                     (Some(ship), Some(gui)) => {
                         let origin = if enemy { state::enemy_origin(gui) } else { state::player_origin(gui) };
                         let (cx, cy) = (r.x + r.w / 2, r.y + r.h / 2);
-                        // SAFETY: Ship::GetSelectedRoomId on the ship the zone came from.
-                        unsafe { (api().selected_room)(ship.ptr(), cx - origin.x, cy - origin.y, false) }
+                        state::room_at(ship, cx - origin.x, cy - origin.y)
                     }
                     _ => -2,
                 };
@@ -99,8 +98,7 @@ impl Layer {
             self.bind.precision as i32
         );
         let fps = state::fps_control();
-        // SAFETY: the step cap float placed by redirect_step_cap.
-        let cap = self.actions.step_cap.map_or(-1.0, |c| unsafe { (c as *const f32).read() });
+        let cap = self.actions.step_cap.map_or(-1.0, StepCap::get);
         log!("speed: level {}, step {:.3}, cap {cap:.2}", fps.i32(FPS_LEVEL), fps.f32(FPS_STEP));
     }
 

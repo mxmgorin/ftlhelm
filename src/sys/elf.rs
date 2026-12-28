@@ -438,7 +438,8 @@ mod tests {
             };
             // SAFETY: dlsym with a NUL-terminated name.
             let bound = unsafe { libc::dlsym(libc::RTLD_DEFAULT, name.as_ptr()) } as usize;
-            assert_eq!(slot_target(bias.wrapping_add(slot)), bound, "{name:?}");
+            // SAFETY: a PLT slot of the test binary.
+            assert_eq!(unsafe { slot_target(bias.wrapping_add(slot)) }, bound, "{name:?}");
             checked += 1;
         }
         assert!(checked > 0, "none of {PLT_CALLEES:?} has a PLT slot");

@@ -249,9 +249,12 @@ pub fn install(exe: &Exe, addrs: &[usize]) -> bool {
         return false;
     }
     // The open hook goes first: a recovery needs the name it records.
-    if redirect_slot(open_slot, open_hook as *const () as usize).is_none()
-        || redirect_slot(recover_slot, recover_hook as *const () as usize).is_none()
-    {
+    // SAFETY: the PLT slots the executable names for these functions.
+    let redirected = unsafe {
+        redirect_slot(open_slot, open_hook as *const () as usize).is_some()
+            && redirect_slot(recover_slot, recover_hook as *const () as usize).is_some()
+    };
+    if !redirected {
         log!("sound: PLT slot not writable");
         return false;
     }
@@ -275,7 +278,8 @@ pub fn report() {
         (s.recover_slot, recover_hook as *const () as usize, RECOVER),
         (s.open_slot, open_hook as *const () as usize, OPEN),
     ] {
-        if slot_target(slot) != hook {
+        // SAFETY: as in `install`.
+        if unsafe { slot_target(slot) } != hook {
             log!("sound: {name} slot rewritten by the loader, recovery off");
         }
     }

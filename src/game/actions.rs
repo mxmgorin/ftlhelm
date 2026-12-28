@@ -97,6 +97,22 @@ pub fn tap_key(code: i32, shift: bool) {
     }
 }
 
+/// Empties the crew selection.
+pub fn clear_crew_selection() {
+    if let Some(gui) = state::gui() {
+        // SAFETY: ClearSelectedCrew on the GUI's CrewControl.
+        unsafe { (api().clear_crew)(gui.at(GUI_CREW_CONTROL).ptr()) };
+    }
+}
+
+/// Drops `member`, a crew member of the crew control's, from the crew selection.
+pub fn deselect_crew(member: Obj) {
+    if let Some(gui) = state::gui() {
+        // SAFETY: DeselectCrew on the GUI's CrewControl with one of its crew.
+        unsafe { (api().deselect_crew)(gui.at(GUI_CREW_CONTROL).ptr(), member.ptr()) };
+    }
+}
+
 /// Toggles the game's pause, as its pause key does.
 pub fn toggle_pause() {
     tap_key(KEY_SPACE, false);

@@ -12,8 +12,8 @@ use crate::config::settings::layout_path;
 use crate::debug::commands::Commands;
 use crate::game::api::{self, Api, SYMBOLS, api};
 use crate::game::offsets::{build_by_id, install_layout};
-use crate::game::patches::{accept_buttons_only_pads, redirect_step_cap};
-use crate::game::sound;
+use crate::game::patches::{StepCap, accept_buttons_only_pads, redirect_step_cap};
+use crate::game::{joystick, sound};
 use crate::sys::crash;
 use crate::sys::elf::Exe;
 use crate::sys::patch::mapped_executable;
@@ -29,7 +29,7 @@ const REV: &str = env!("FTLHELM_REV");
 struct Setup {
     debug: bool,
     placed: Placed,
-    step_cap: Option<usize>,
+    step_cap: Option<StepCap>,
     step_cap_normal: f32,
 }
 
@@ -83,22 +83,20 @@ pub extern "C" fn init() {
     }
     line_buffer_stdout();
     // The engine drops joystick events while the X window lacks focus.
-    // SAFETY: the engine's joystick switch.
-    unsafe { (a.joy_enable_unfocused)(1) };
+    joystick::enable_unfocused();
     let Some(placed) = hooks::place_all(a) else {
         log!("inactive");
         return;
     };
-    let step_cap = redirect_step_cap(a.fps_loop);
-    let pad_scan = accept_buttons_only_pads(a.scan_joystick);
+    // SAFETY: the game's functions, which no thread runs before its main.
+    let (step_cap, pad_scan) = unsafe { (redirect_step_cap(a.fps_loop), accept_buttons_only_pads(a.scan_joystick)) };
     let sound_recovery = sound::install(&exe, sound_addrs);
     let mut parts = placed.parts();
     parts.extend([("step cap", step_cap.is_some()), ("pad scan", pad_scan), ("sound recovery", sound_recovery)]);
     let parts: Vec<String> =
         parts.iter().map(|(name, on)| format!("{name} {}", if *on { "on" } else { "off" })).collect();
     log!("active on {}: {}", build.name, parts.join(", "));
-    // SAFETY: the float redirect_step_cap placed, holding the game's cap.
-    let step_cap_normal = step_cap.map_or(0.0, |c| unsafe { (c as *const f32).read() });
+    let step_cap_normal = step_cap.map_or(0.0, StepCap::get);
     SETUP.get_or_init(|| Setup { debug, placed, step_cap, step_cap_normal });
 }
 

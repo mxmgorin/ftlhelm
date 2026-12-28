@@ -31,7 +31,9 @@ static DATA: Mutex<(usize, usize)> = Mutex::new((0, 0));
 
 /// Points the PLT slot at `slot` to `to`; returns the address it held, or None when the
 /// slot cannot be made writable.
-pub fn redirect_slot(slot: usize, to: usize) -> Option<usize> {
+/// # Safety
+/// `slot` is a PLT slot of the executable.
+pub unsafe fn redirect_slot(slot: usize, to: usize) -> Option<usize> {
     if !protect(slot, std::mem::size_of::<usize>(), libc::PROT_READ | libc::PROT_WRITE) {
         return None;
     }
@@ -40,7 +42,9 @@ pub fn redirect_slot(slot: usize, to: usize) -> Option<usize> {
 }
 
 /// Reads the address the PLT slot at `slot` holds.
-pub fn slot_target(slot: usize) -> usize {
+/// # Safety
+/// `slot` is a PLT slot of the executable.
+pub unsafe fn slot_target(slot: usize) -> usize {
     // SAFETY: slot is a PLT entry of the executable, mapped for the process's life.
     unsafe { (slot as *const usize).read() }
 }
@@ -134,12 +138,14 @@ pub fn unique_site(code: &[u8], site_len: usize, what: &str, matches: impl Fn(us
 
 /// Writes `bytes` over the game's code at `at`, its pages writable for the write only;
 /// false with the reason logged under `name` when they cannot be made writable.
-pub fn patch(name: &str, at: usize, bytes: &[u8]) -> bool {
+/// # Safety
+/// `at` starts `bytes.len()` bytes of the game's code that no thread runs yet.
+pub unsafe fn patch(name: &str, at: usize, bytes: &[u8]) -> bool {
     if !protect(at, bytes.len(), libc::PROT_READ | libc::PROT_WRITE | libc::PROT_EXEC) {
         log!("{name}: code not writable");
         return false;
     }
-    // SAFETY: the bytes were just made writable; the game's code there is not running yet.
+    // SAFETY: the bytes were just made writable; the caller keeps their code idle.
     unsafe { std::ptr::copy_nonoverlapping(bytes.as_ptr(), at as *mut u8, bytes.len()) };
     protect(at, bytes.len(), libc::PROT_READ | libc::PROT_EXEC);
     true
@@ -280,7 +286,8 @@ pub unsafe fn hook(name: &str, func: usize, repl: usize, prologue: &[u8], orig: 
     if let Some(OrigSlot(slot)) = orig {
         slot.store(original, Ordering::Relaxed);
     }
-    patch(name, func, &jmp_code(func, entry, prologue.len()))
+    // SAFETY: the caller's function, idle, holds the prologue just matched.
+    unsafe { patch(name, func, &jmp_code(func, entry, prologue.len())) }
 }
 
 #[cfg(test)]

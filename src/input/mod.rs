@@ -1,3 +1,5 @@
+#![deny(unsafe_code)]
+
 pub mod assist;
 pub mod beam;
 pub mod bindings;

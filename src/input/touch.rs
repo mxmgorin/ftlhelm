@@ -24,7 +24,7 @@ use std::collections::VecDeque;
 
 use crate::app::layer::Layer;
 use crate::game::actions::{MouseButton, toggle_pause};
-use crate::game::api::{Rect, api};
+use crate::game::api::Rect;
 use crate::game::state;
 use crate::input::zones::{HudBox, ZoneKind, hud_boxes};
 use crate::sys::util::{log, now_s};
@@ -477,15 +477,9 @@ pub struct Touch {
     last_event: Option<f64>,
 }
 
-/// Whether the engine found a touchscreen and so takes touches as touches.
-pub fn touchscreen_present() -> bool {
-    // SAFETY: the engine's flag, set once the display is open.
-    unsafe { (api().touchscreen_present as *const u8).read() != 0 }
-}
-
 /// Logs whether the engine found a touchscreen.
 pub fn report() {
-    log!("touch: {}", if touchscreen_present() { "touchscreen found" } else { "no touchscreen found" });
+    log!("touch: {}", if state::touchscreen_present() { "touchscreen found" } else { "no touchscreen found" });
 }
 
 impl Layer {

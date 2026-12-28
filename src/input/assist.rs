@@ -6,6 +6,7 @@ use crate::app::layer::Layer;
 use crate::game::actions::{MouseButton, mouse_button, mouse_move, select_weapon, tap_key};
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
+use crate::game::patches::StepCap;
 use crate::game::state;
 use crate::input::beam::BeamLine;
 use crate::input::zones::{ZoneKind, ship_center};
@@ -45,7 +46,7 @@ pub struct Actions {
     pub volley: Option<Volley>,
     pub beam: Option<BeamLine>,
     /// The step cap CFPS::OnLoop reads once redirected, and the game's own value.
-    pub step_cap: Option<usize>,
+    pub step_cap: Option<StepCap>,
     pub step_cap_normal: f32,
     pub fast_forward: bool,
 }
@@ -398,8 +399,7 @@ impl Layer {
         state::fps_control().set(FPS_LEVEL, level);
         if let Some(cap) = self.actions.step_cap {
             let normal = self.actions.step_cap_normal;
-            // SAFETY: cap is the float redirect_step_cap placed in the trampoline page.
-            unsafe { (cap as *mut f32).write(if on { normal * STEP_CAP_FAST } else { normal }) };
+            cap.set(if on { normal * STEP_CAP_FAST } else { normal });
         }
         self.actions.fast_forward = on;
     }
