@@ -24,7 +24,8 @@ use std::mem::ManuallyDrop;
 
 use crate::game::api::{CppVector, GlColor, Ptr, Rect, api};
 use crate::game::mem::Obj;
-use crate::game::offsets::{TEXTURE_H, TEXTURE_W};
+use crate::game::resources::{self, Texture};
+use crate::game::state::CrewPortrait;
 use crate::game::string::GameString;
 use crate::sys::util::log;
 use crate::ui::ipad_art;
@@ -267,16 +268,56 @@ pub fn draw_text_scaled(font: i32, cx: f32, cy: f32, k: f32, text: &str) {
 
 /// Runs `draw` with (cx, cy) as the origin and everything drawn `k` times its size.
 pub fn with_scale(cx: f32, cy: f32, k: f32, draw: impl FnOnce()) {
-    let a = api();
-    // SAFETY: the renderer's matrix stack, popped below.
-    unsafe {
-        (a.push_matrix)();
-        (a.translate)(cx, cy, 0.0);
-        (a.scale)(k, k, 1.0);
-    }
+    push_matrix();
+    transform(cx, cy, k, k);
     draw();
-    // SAFETY: pops the matrix pushed above.
-    unsafe { (a.pop_matrix)() };
+    pop_matrix();
+}
+
+/// Saves the renderer's matrix; a `pop_matrix` restores it.
+pub fn push_matrix() {
+    // SAFETY: the renderer's matrix stack.
+    unsafe { (api().push_matrix)() };
+}
+
+pub fn pop_matrix() {
+    // SAFETY: the renderer's matrix stack.
+    unsafe { (api().pop_matrix)() };
+}
+
+/// Moves what is drawn after by (`x`, `y`), then scales it by `kx`, `ky`.
+pub fn transform(x: f32, y: f32, kx: f32, ky: f32) {
+    let a = api();
+    // SAFETY: the renderer's matrix calls.
+    unsafe {
+        (a.translate)(x, y, 0.0);
+        (a.scale)(kx, ky, 1.0);
+    }
+}
+
+/// The screen's size in pixels; zero before the game has a display.
+pub fn display_size() -> (i32, i32) {
+    let a = api();
+    // SAFETY: the engine's display size getters.
+    unsafe { ((a.display_width)(), (a.display_height)()) }
+}
+
+/// The renderer's viewport size in pixels.
+pub fn viewport_size() -> (i32, i32) {
+    let a = api();
+    // SAFETY: the engine's viewport getters.
+    unsafe { ((a.viewport_width)(), (a.viewport_height)()) }
+}
+
+pub fn set_viewport(x: i32, y: i32, w: i32, h: i32) {
+    // SAFETY: the renderer's viewport.
+    unsafe { (api().set_viewport)(x, y, w, h) };
+}
+
+/// Prints `text`, one of the game's std::strings, with its top left at (x, y).
+pub fn draw_game_text_left(font: i32, x: f32, y: f32, text: Obj) {
+    // SAFETY: the game's font code on one of its own std::strings.
+    unsafe { (api().print_left)(font, x, y, text.ptr() as *const Ptr) };
 }
 
 pub fn text_width(font: i32, text: &str) -> f32 {
@@ -877,51 +918,69 @@ pub fn draw_ring_timer(cx: f32, cy: f32, r: f32, width: f32, lit: usize, color: 
 }
 
 /// A game texture's size in pixels.
-pub fn texture_size(texture: Ptr) -> (f32, f32) {
-    // SAFETY: a texture the game handed out.
-    let t = unsafe { Obj::from_ptr(texture) };
-    t.map_or((0.0, 0.0), |t| (t.i32(TEXTURE_W) as f32, t.i32(TEXTURE_H) as f32))
+pub fn texture_size(texture: Texture) -> (f32, f32) {
+    let (w, h) = texture.size();
+    (w as f32, h as f32)
 }
 
 /// Draws the top `rows` of a game texture at its size, its top left at (x, y).
-pub fn draw_image_top(texture: Ptr, x: f32, y: f32, rows: f32) {
+pub fn draw_image_top(texture: Texture, x: f32, y: f32, rows: f32) {
     let (w, h) = texture_size(texture);
     if w <= 0.0 || h <= 0.0 {
         return;
     }
     // SAFETY: the renderer's blit on a game texture; the region goes in as fractions.
-    unsafe { (api().blit_partial)(texture, x, y, w, rows, 0.0, 1.0, 0.0, rows / h, 1.0, WHITE, false) }
+    unsafe { (api().blit_partial)(texture.ptr(), x, y, w, rows, 0.0, 1.0, 0.0, rows / h, 1.0, WHITE, false) }
+}
+
+/// Draws a game texture over `x, y, w, h`, tinted; with `region`, in texture pixels, only that
+/// part of it.
+pub fn draw_image(texture: Texture, (x, y, w, h): (f32, f32, f32, f32), region: Option<[f32; 4]>, tint: GlColor) {
+    let a = api();
+    match region {
+        Some([rx, ry, rw, rh]) => {
+            let (tw, th) = texture_size(texture);
+            let (u0, u1, v0, v1) = (rx / tw, (rx + rw) / tw, ry / th, (ry + rh) / th);
+            // SAFETY: the renderer's blit on a game texture; the region goes in as fractions.
+            unsafe { (a.blit_partial)(texture.ptr(), x, y, w, h, u0, u1, v0, v1, 1.0, tint, false) }
+        }
+        // SAFETY: the renderer's blit on a game texture.
+        None => unsafe { (a.blit)(texture.ptr(), x, y, w, h, 0.0, tint, false) },
+    }
+}
+
+/// Draws crew portrait `portrait` centred at (`cx`, `cy`), `k` times its size; nothing once its
+/// member is gone.
+pub fn draw_portrait(portrait: CrewPortrait, cx: f32, cy: f32, k: f32) {
+    let Some(animation) = portrait.animation() else {
+        return;
+    };
+    // SAFETY: the game's own portrait drawing of a crew member's animation.
+    with_scale(cx, cy, k, || unsafe { (api().crew_icon)(animation.ptr(), true) });
 }
 
 /// Game images looked up by path under img/, misses included.
 #[derive(Default)]
 pub struct Images {
-    cache: HashMap<String, usize>,
+    cache: HashMap<String, Option<Texture>>,
 }
 
 impl Images {
     /// The texture of a game image, or None when the game has none.
-    pub fn get(&mut self, path: &str) -> Option<Ptr> {
-        if let Some(&texture) = self.cache.get(path) {
-            return (texture != 0).then_some(texture as Ptr);
-        }
-        let texture = *self.cache.entry(path.to_string()).or_insert_with(|| {
-            let s = GameString::new(path);
-            let a = api();
-            // SAFETY: ResourceControl::GetImageId on the global resources and a std::string.
-            let texture = ipad_art::own_lookup(|| unsafe { (a.image_id)(a.resources as Ptr, s.as_ptr()) }) as usize;
-            if texture == 0 {
+    pub fn get(&mut self, path: &str) -> Option<Texture> {
+        *self.cache.entry(path.to_string()).or_insert_with(|| {
+            let texture = ipad_art::own_lookup(|| resources::texture(&GameString::new(path)));
+            if texture.is_none() {
                 log!("image missing: {path}");
             }
             texture
-        });
-        (texture != 0).then_some(texture as Ptr)
+        })
     }
 
     /// Caches `texture` for `path` as a lookup would; 0 caches a miss.
     #[cfg(test)]
     pub fn insert(&mut self, path: &str, texture: usize) {
-        self.cache.insert(path.to_string(), texture);
+        self.cache.insert(path.to_string(), Texture::stand_in(texture));
     }
 }
 

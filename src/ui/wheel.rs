@@ -20,10 +20,11 @@ use crate::config::settings::{
     TEXT_SCALE_AUTO, TOUCH_KEY, Tuning, WheelPlace, ZOOM_AUTO, ZOOM_MIN, option_name,
 };
 use crate::game::actions::{self, MouseButton, tap_key, toggle_pause};
-use crate::game::api::{GlColor, Ptr, api};
+use crate::game::api::GlColor;
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
-use crate::game::state;
+use crate::game::resources::Texture;
+use crate::game::state::{self, CrewPortrait};
 use crate::input::bindings::Source;
 use crate::sys::util::{clampf, log};
 
@@ -117,7 +118,7 @@ pub struct Plate {
     pub badge: String,
     /// The label's and the badge's widths in the plate font, as measured at the last refill.
     pub(super) widths: (f32, f32),
-    pub(super) icon: Option<Ptr>,
+    pub(super) icon: Option<Texture>,
     /// The icon's region in texture pixels, when only part of it is the icon.
     pub(super) region: Option<[f32; 4]>,
     /// The icon is a face cut from a game button: its glyph lets the button's slate base show
@@ -130,9 +131,9 @@ pub struct Plate {
     /// How far the art sits right of the texture's centre, in texture pixels.
     pub(super) icon_shift: f32,
     /// A crew member's animation, drawn as the game's portrait in place of an icon.
-    pub(super) portrait: Option<Ptr>,
+    pub(super) portrait: Option<CrewPortrait>,
     /// A small icon in the plate's corner, over its main icon.
-    pub(super) corner_icon: Option<Ptr>,
+    pub(super) corner_icon: Option<Texture>,
     /// Power pips: how many, and how many lit.
     pub(super) pips: i32,
     pub(super) pips_on: i32,
@@ -197,16 +198,8 @@ fn plate_center((ox, oy): (f32, f32), slot: usize) -> (f32, f32) {
 
 /// Draws a plate's icon or portrait centred at cx,cy, an icon fitted to a `size` square.
 fn draw_plate_icon(pl: &Plate, cx: f32, cy: f32, size: f32, tint: GlColor) {
-    let a = api();
     if let Some(portrait) = pl.portrait {
-        // SAFETY: the renderer's matrix stack around the game's own portrait drawing.
-        unsafe {
-            (a.push_matrix)();
-            (a.translate)(cx, cy, 0.0);
-            (a.scale)(CREW_ICON_SCALE, CREW_ICON_SCALE, 1.0);
-            (a.crew_icon)(portrait, true);
-            (a.pop_matrix)();
-        }
+        draw_portrait(portrait, cx, cy, CREW_ICON_SCALE);
         return;
     }
     let Some(icon) = pl.icon else {
@@ -220,19 +213,10 @@ fn draw_plate_icon(pl: &Plate, cx: f32, cy: f32, size: f32, tint: GlColor) {
     let k = if pl.icon_native { 1.0 } else { size / sw.max(sh) };
     let (w, h) = (sw * k, sh * k);
     let (x, y) = (cx - w / 2.0 - pl.icon_shift * k, cy - h / 2.0);
-    match pl.region {
-        Some([rx, ry, rw, rh]) => {
-            if pl.icon_base {
-                draw_rect(x, y, w, h, INK_COLOR);
-            }
-            // SAFETY: the renderer's blit on a game texture; the region goes in as fractions.
-            unsafe {
-                (a.blit_partial)(icon, x, y, w, h, rx / tw, (rx + rw) / tw, ry / th, (ry + rh) / th, 1.0, tint, false)
-            }
-        }
-        // SAFETY: as above.
-        None => unsafe { (a.blit)(icon, x, y, w, h, 0.0, tint, false) },
+    if pl.region.is_some() && pl.icon_base {
+        draw_rect(x, y, w, h, INK_COLOR);
     }
+    draw_image(icon, (x, y, w, h), pl.region, tint);
 }
 
 /// Draws a row of power pips on whole pixels, centred at cx with its top at y, in one batch.
@@ -317,8 +301,7 @@ fn draw_plate_art(pl: &Plate, font: i32, label_k: f32, cx: f32, cy: f32, selecte
         let inset = WHEEL_TILE / 2.0 - CORNER_ICON - CONTENT_INSET;
         let (ix, iy) = (cx + inset, cy + inset);
         draw_rect(ix, iy, CORNER_ICON, CORNER_ICON, INK_COLOR);
-        // SAFETY: the renderer's blit on a game texture.
-        unsafe { (api().blit)(corner, ix, iy, CORNER_ICON, CORNER_ICON, 0.0, TEXT_COLOR, false) };
+        draw_image(corner, (ix, iy, CORNER_ICON, CORNER_ICON), None, TEXT_COLOR);
     }
 }
 
@@ -994,11 +977,11 @@ mod tests {
             let laser = &plates[0];
             assert!(laser.available && laser.powered && !laser.empty);
             assert_eq!((laser.label.as_str(), laser.pips, laser.pips_on), ("Burst Laser", 2, 2));
-            assert_eq!((laser.icon, laser.icon_shift), (Some(laser_icon.ptr()), WEAPON_ICON_SHIFT));
+            assert_eq!((laser.icon.map(Texture::ptr), laser.icon_shift), (Some(laser_icon.ptr()), WEAPON_ICON_SHIFT));
             let ion = &plates[1];
             assert!(ion.available && !ion.powered);
             assert_eq!((ion.label.as_str(), ion.pips, ion.pips_on), ("Heavy Ion", 1, 0));
-            assert_eq!((ion.icon, ion.icon_shift), (Some(fallback.ptr()), 0.0));
+            assert_eq!((ion.icon.map(Texture::ptr), ion.icon_shift), (Some(fallback.ptr()), 0.0));
             for empty in [&plates[2], &plates[6]] {
                 assert!(empty.bound && empty.empty && !empty.available);
                 assert_eq!(empty.label, EMPTY_LABEL);
@@ -1123,7 +1106,7 @@ mod tests {
             let doors = &plates(&mut l, layout)[2];
             assert!(doors.available);
             assert_eq!(
-                (doors.label.as_str(), doors.icon, doors.region),
+                (doors.label.as_str(), doors.icon.map(Texture::ptr), doors.region),
                 ("Open doors", Some(door_icon.ptr()), Some([1.0, 2.0, 3.0, 4.0]))
             );
         });
@@ -1231,13 +1214,16 @@ mod tests {
             let layout = "[wheel:settings]\nkind = settings\nup = dpad_mode\nright = zoom\nleft = text_size\n\
                           down = help\nup_right = dpad_mode \"Mouse\" door.png@1,2,3,4\n";
             let p = plates(&mut l, layout);
-            assert_eq!((p[0].icon, p[0].region, p[0].icon_base), (Some(pointer.ptr()), Some(POINTER_REGION), false));
+            assert_eq!(
+                (p[0].icon.map(Texture::ptr), p[0].region, p[0].icon_base),
+                (Some(pointer.ptr()), Some(POINTER_REGION), false)
+            );
             assert!(p[0].icon_native);
             assert_eq!(p[2].glyph, Some(Glyph::Zoom));
             assert_eq!(p[6].glyph, Some(Glyph::Text(TEXT_GLYPH)));
             assert_eq!(p[4].glyph, Some(Glyph::Text(HELP_GLYPH)));
             assert!(p.iter().all(|pl| !shows_label(pl)));
-            assert_eq!((p[1].icon, p[1].icon_base, p[1].glyph), (Some(door.ptr()), true, None));
+            assert_eq!((p[1].icon.map(Texture::ptr), p[1].icon_base, p[1].glyph), (Some(door.ptr()), true, None));
             assert!(!p[1].icon_native, "a layout icon is fitted");
         });
     }
@@ -1462,7 +1448,10 @@ mod tests {
             assert_eq!((ann.label.as_str(), ann.badge.as_str(), ann.action), ("Ann", "Enemy ship", key(0)));
             let cy = &plates[1];
             assert!(cy.available && cy.powered);
-            assert_eq!((cy.label.as_str(), cy.action, cy.portrait), ("Cy", key(2), Some(anim.ptr())));
+            assert_eq!(
+                (cy.label.as_str(), cy.action, cy.portrait.and_then(CrewPortrait::animation)),
+                ("Cy", key(2), Some(anim))
+            );
             assert!(plates[2..].iter().all(|p| p.bound && p.empty && !p.available && p.label == EMPTY_LABEL));
         });
     }

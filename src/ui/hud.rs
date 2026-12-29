@@ -18,12 +18,12 @@
 use std::cell::Cell;
 
 use crate::app::layer::Layer;
-use crate::game::api::{GlColor, Ptr, api};
+use crate::game::api::GlColor;
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
-use crate::game::state;
+use crate::game::{actions, state};
 use crate::sys::util::log;
-use crate::ui::draw::set_color;
+use crate::ui::draw::{draw_game_text_left, set_color};
 use crate::ui::zoom::{self, Span};
 
 /// Frame pixels kept free between a moved panel and what it moves toward.
@@ -78,9 +78,7 @@ pub fn render_crew_control(crew: Obj, render: impl FnOnce()) {
     crew.set(running, true);
     let y = crew.at(CREW_SAVE_STATIONS).point(BUTTON_POSITION).y + CREW_MESSAGE_DROP;
     set_color(CREW_MESSAGE_COLOR);
-    let message = crew.at(CREW_MESSAGE).ptr() as *const Ptr;
-    // SAFETY: the game's font code on the crew control's own std::string.
-    unsafe { (api().print_left)(CREW_MESSAGE_FONT, (CREW_MESSAGE_X + shift) as f32, y as f32, message) };
+    draw_game_text_left(CREW_MESSAGE_FONT, (CREW_MESSAGE_X + shift) as f32, y as f32, crew.at(CREW_MESSAGE));
 }
 
 /// Free frame columns in each shift's way, on the HUD as the game lays it out on its own.
@@ -172,8 +170,7 @@ fn solid_columns(left: i32, w: i32) -> (i32, i32) {
 /// The player hull's solid columns in the frame as it stands facing an enemy: where it is
 /// while one is in sight, else where an ordinary enemy puts it.
 fn hull_columns(gui: Obj, ship: Obj) -> Option<(i32, i32)> {
-    // SAFETY: ShipGraph::GetShipInfo with the ship's own id.
-    let graph = unsafe { Obj::from_ptr((api().ship_info)(ship.i32(SHIP_ID))) }?;
+    let graph = state::ship_graph(ship)?;
     let x = match state::enemy_ship() {
         Some(_) => state::player_origin(gui).x,
         None => COMBAT_SHIP_X + ship.i32(SHIP_HORIZONTAL_SHIFT),
@@ -241,14 +238,11 @@ impl Hud {
             rebuild = true;
         }
         if rebuild {
-            // SAFETY: SystemControl::UpdateSubSystemBox on the GUI's own system control.
-            unsafe { (api().update_sub_box)(systems.ptr()) };
+            actions::rebuild_subsystem_box(systems);
         }
         if LEFT_SHIFT.replace(shifts.left) != shifts.left {
             let crew = gui.at(GUI_CREW_CONTROL);
-            // SAFETY: CrewControl::ClearCrewBoxes on the GUI's own crew control; its next
-            // OnLoop builds them again.
-            unsafe { (api().clear_crew_boxes)(crew.ptr()) };
+            actions::clear_crew_boxes(crew);
             crew.set(CREW_STATIONS_LAST_Y, i32::MIN);
         }
         if shifts != self.shifts {

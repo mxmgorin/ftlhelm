@@ -113,6 +113,18 @@ pub fn deselect_crew(member: Obj) {
     }
 }
 
+/// Has `systems`, a SystemControl, rebuild its subsystem box at its position.
+pub fn rebuild_subsystem_box(systems: Obj) {
+    // SAFETY: SystemControl::UpdateSubSystemBox on a system control of the game.
+    unsafe { (api().update_sub_box)(systems.ptr()) };
+}
+
+/// Drops the crew boxes of `crew`, a CrewControl; its next OnLoop builds them again.
+pub fn clear_crew_boxes(crew: Obj) {
+    // SAFETY: CrewControl::ClearCrewBoxes on a crew control of the game.
+    unsafe { (api().clear_crew_boxes)(crew.ptr()) };
+}
+
 /// Toggles the game's pause, as its pause key does.
 pub fn toggle_pause() {
     tap_key(KEY_SPACE, false);

@@ -15,12 +15,13 @@ use std::mem::ManuallyDrop;
 
 use crate::app::layer::Layer;
 use crate::config::settings::{TEXT_SCALE_AUTO, TEXT_SCALE_MAX};
-use crate::game::api::{FontData, Point, Rect, api};
+use crate::game::api::{FontData, Point, Rect};
 use crate::game::mem::Obj;
 use crate::game::offsets::{
     BODY_FONTS, CHOICE_FRAME, FRAME_RECT, GAME_H, TOOLTIP_BOTTOM, TOOLTIP_PAD_H, TOOLTIP_TITLE_PAD_H, layout,
 };
 use crate::sys::util::{clampf, log};
+use crate::ui::draw::{pop_matrix, push_matrix, transform};
 use crate::ui::zoom::Span;
 
 /// Auto scale: the share of the game's text size kept on a shrunk screen.
@@ -44,8 +45,8 @@ thread_local! {
     static TOOLTIP_DEPTH: Cell<u32> = const { Cell::new(0) };
     /// The scale of the tooltip being measured or drawn.
     static TOOLTIP_SCALE: Cell<f32> = const { Cell::new(UNSCALED) };
-    /// The event box inside its OnRender, or 0.
-    static RENDERING_BOX: Cell<usize> = const { Cell::new(0) };
+    /// The event box inside its OnRender.
+    static RENDERING_BOX: Cell<Option<Obj>> = const { Cell::new(None) };
     /// The transform each event box last drew its frame with.
     // Never dropped, as the game may run hooks while it exits.
     static ZOOMS: RefCell<ManuallyDrop<BoxZooms>> = const { RefCell::new(ManuallyDrop::new(Vec::new())) };
@@ -170,21 +171,19 @@ impl Drop for TooltipScope {
     }
 }
 
-/// The font a lookup of `id` hands the game: `found`, or within a tooltip scope a scaled
-/// copy of a body text font.
-pub fn font_for(id: c_int, found: *const FontData) -> *const FontData {
+/// The font to hand the game in place of `found`, its entry for `id`: within a tooltip scope,
+/// a scaled copy of a body text font; None to hand it `found`.
+pub fn scaled_font(id: c_int, found: FontData) -> Option<*const FontData> {
     let scale = TOOLTIP_SCALE.get();
-    if TOOLTIP_DEPTH.get() == 0 || scale == UNSCALED || found.is_null() || !BODY_FONTS.contains(&id) {
-        return found;
+    if TOOLTIP_DEPTH.get() == 0 || scale == UNSCALED || !BODY_FONTS.contains(&id) {
+        return None;
     }
     let slot = (id - BODY_FONTS.start()) as usize;
-    // SAFETY: `found` is the game's live entry for `id`.
-    let copy = unsafe { found.read() }.scaled(scale);
     // The game reads a returned slot before its next lookup of `id`.
-    SCALED.with(|slots| {
-        slots[slot].set(copy);
+    Some(SCALED.with(|slots| {
+        slots[slot].set(found.scaled(scale));
         slots[slot].as_ptr().cast_const()
-    })
+    }))
 }
 
 /// How an event box is drawn: a point of its layout lands at `p * k + (tx, ty)`.
@@ -234,9 +233,8 @@ pub struct BoxRender(());
 
 impl BoxRender {
     /// Starts rendering `choice` under a fresh matrix, which its frame's draw may scale.
-    pub fn enter(choice: usize) -> BoxRender {
-        // SAFETY: the game's matrix stack, popped when the guard drops.
-        unsafe { (api().push_matrix)() };
+    pub fn enter(choice: Option<Obj>) -> BoxRender {
+        push_matrix();
         RENDERING_BOX.set(choice);
         BoxRender(())
     }
@@ -244,17 +242,15 @@ impl BoxRender {
 
 impl Drop for BoxRender {
     fn drop(&mut self) {
-        RENDERING_BOX.set(0);
-        // SAFETY: pops the matrix `enter` pushed.
-        unsafe { (api().pop_matrix)() };
+        RENDERING_BOX.set(None);
+        pop_matrix();
     }
 }
 
 /// Runs as a window frame draws at (`x`, `y`): when it is the rendering event box's own,
 /// records the box's transform and applies it to everything drawn after.
 pub fn frame_drawn(frame: usize, x: i32, y: i32) {
-    // SAFETY: RENDERING_BOX only holds a ChoiceBox inside its own OnRender.
-    let Some(choice) = (unsafe { Obj::from_addr(RENDERING_BOX.get()) }) else {
+    let Some(choice) = RENDERING_BOX.get() else {
         return;
     };
     let Some(own) = choice.obj(CHOICE_FRAME).filter(|f| f.addr() == frame) else {
@@ -264,11 +260,7 @@ pub fn frame_drawn(frame: usize, x: i32, y: i32) {
     let zoom = BoxZoom::fit(Rect { x: x + r.x, y: y + r.y, ..r }, scale(), COLUMNS.get());
     record(choice.addr(), zoom);
     if let Some(z) = zoom {
-        // SAFETY: the game's matrix calls, inside the matrix BoxRender pushed.
-        unsafe {
-            (api().translate)(z.tx, z.ty, 0.0);
-            (api().scale)(z.k, z.k, UNSCALED);
-        }
+        transform(z.tx, z.ty, z.k, z.k);
     }
 }
 
@@ -316,12 +308,12 @@ mod tests {
     fn lookups_outside_a_tooltip_pass_through() {
         let font = FontData { h: 12.0, font: 22, size: 19.0, baseline: 12.0, line_height: 17.0 };
         SCALE.set(1.5);
-        assert_eq!(font_for(10, &font), &font as *const _);
+        assert_eq!(scaled_font(10, font), None);
         let scope = TooltipScope::enter();
-        let scaled = font_for(10, &font);
-        // SAFETY: a slot the call just filled.
-        assert_eq!(unsafe { scaled.read() }, font.scaled(1.5));
-        assert_eq!(font_for(*BODY_FONTS.end() + 1, &font), &font as *const _);
+        let scaled = scaled_font(10, font).expect("a body font in a tooltip");
+        assert_eq!(SCALED.with(|slots| slots[(10 - BODY_FONTS.start()) as usize].get()), font.scaled(1.5));
+        assert!(SCALED.with(|slots| slots.iter().any(|s| s.as_ptr().cast_const() == scaled)));
+        assert_eq!(scaled_font(*BODY_FONTS.end() + 1, font), None);
         drop(scope);
     }
 

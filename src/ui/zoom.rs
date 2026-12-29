@@ -25,10 +25,11 @@ use std::mem::ManuallyDrop;
 
 use crate::app::layer::Layer;
 use crate::config::settings::{ZOOM_AUTO, ZOOM_MAX, ZOOM_MIN};
-use crate::game::api::{Rect, api};
+use crate::game::api::Rect;
 use crate::game::offsets::{GAME_H, GAME_W};
 use crate::game::state;
 use crate::sys::util::{clampf, log, now_s};
+use crate::ui::draw::{display_size, pop_matrix, push_matrix, set_viewport, transform, viewport_size};
 use crate::ui::shrink;
 use crate::ui::wheel::{WHEEL_SIZE, wheel_area};
 
@@ -327,9 +328,7 @@ pub fn narrower_than_frame() -> bool {
 
 /// The screen's size in pixels; None before the game has a display.
 fn screen_size() -> Option<(f32, f32)> {
-    let a = api();
-    // SAFETY: the engine's display size getters.
-    let (w, h) = unsafe { ((a.display_width)(), (a.display_height)()) };
+    let (w, h) = display_size();
     (w > 0 && h > 0).then_some((w as f32, h as f32))
 }
 
@@ -342,25 +341,19 @@ fn publish(blit: Option<Blit>) {
 pub fn blit_frame(frame_w: f32, frame_h: f32, smooth: bool, blit: impl FnOnce(bool)) {
     BLITS.set(BLITS.get().wrapping_add(1));
     let shown = SHOWN.get();
-    let a = api();
     let Some(Blit { view, viewport: [x, y, w, h] }) = shown else {
-        // SAFETY: the engine's viewport getters; the game has set the frame's viewport.
-        let (vw, vh) = unsafe { ((a.viewport_width)() as f32, (a.viewport_height)() as f32) };
-        return blit_at(frame_w, frame_h, (frame_w / vw, frame_h / vh), smooth, blit);
+        // The game has set the frame's viewport.
+        let (vw, vh) = viewport_size();
+        return blit_at(frame_w, frame_h, (frame_w / vw as f32, frame_h / vh as f32), smooth, blit);
     };
     let (sx, sy) = (frame_w / view.w, frame_h / view.h);
-    // SAFETY: the renderer's viewport and matrix stack inside the game's frame blit; the
-    // game sets its viewport anew each frame.
-    unsafe {
-        (a.set_viewport)(x, y, w, h);
-        (a.push_matrix)();
-        (a.translate)(-view.x * sx, -view.y * sy, 0.0);
-        (a.scale)(sx, sy, 1.0);
-    }
+    // The game sets its viewport anew each frame.
+    set_viewport(x, y, w, h);
+    push_matrix();
+    transform(-view.x * sx, -view.y * sy, sx, sy);
     // A whole number of screen pixels per frame pixel stays sharp unfiltered.
     blit_at(frame_w, frame_h, (view.w / w as f32, view.h / h as f32), view.k.fract() != 0.0, blit);
-    // SAFETY: pops the matrix pushed above.
-    unsafe { (a.pop_matrix)() };
+    pop_matrix();
 }
 
 /// Blits the frame at `span` frame pixels per screen pixel per axis: area-averaged where

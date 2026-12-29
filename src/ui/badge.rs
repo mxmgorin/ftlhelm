@@ -16,8 +16,9 @@ use super::draw::*;
 use super::zoom::View;
 use crate::app::layer::Layer;
 use crate::config::layout::truncate_label;
-use crate::game::api::{GlColor, Ptr};
+use crate::game::api::GlColor;
 use crate::game::offsets::*;
+use crate::game::resources::Texture;
 use crate::game::state;
 use crate::sys::util::clampf;
 
@@ -96,7 +97,7 @@ fn banner_rows(language: &str, banner: Banner) -> f32 {
 #[derive(Default)]
 pub struct BannerArt {
     language: Option<String>,
-    art: [Option<(Ptr, f32)>; Banner::ALL.len()],
+    art: [Option<(Texture, f32)>; Banner::ALL.len()],
 }
 
 /// What the badge's line names: its banner, the pause, and the modes and game objects behind
@@ -219,7 +220,7 @@ impl Layer {
 
     /// The banner the badge shows, with its texture and rows: none while paused without the
     /// pause hook, nor where the game lacks the art.
-    fn shown_banner(&self) -> Option<(Banner, Ptr, f32)> {
+    fn shown_banner(&self) -> Option<(Banner, Texture, f32)> {
         if !self.badge_on() || (state::game_paused() && !PAUSE_HOOKED.get()) {
             return None;
         }
@@ -463,7 +464,7 @@ mod tests {
         with_game(|g| {
             let mut l = Layer::default();
             (l.cursor.synced, l.bind.precision) = (true, true);
-            l.banner_art.art = [None, Some((std::ptr::dangling_mut(), 50.0))];
+            l.banner_art.art = [None, Texture::stand_in(g.arena.alloc(TEXTURE_H + 1).addr()).map(|t| (t, 50.0))];
             assert!(l.shown_banner().is_some());
             assert!(!l.banner_hides_pause(), "running");
             g.gui.set(layout().gui_paused, true);

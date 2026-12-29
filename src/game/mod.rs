@@ -7,6 +7,7 @@ pub mod joystick;
 pub mod mem;
 pub mod offsets;
 pub mod patches;
+pub mod resources;
 pub mod sound;
 pub mod state;
 pub mod string;

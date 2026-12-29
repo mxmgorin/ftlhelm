@@ -151,7 +151,9 @@ extern "C" fn mouse_render_hook(this: Ptr) {
 extern "C" fn font_data_hook(this: Ptr, id: c_int, flag: bool) -> *const FontData {
     // SAFETY: the original ResourceControl::GetFontData with its own arguments.
     let found = unsafe { FONT_DATA_ORIG.get()(this, id, flag) };
-    text::font_for(id, found)
+    // SAFETY: a non-null result is the game's live entry for `id`.
+    let entry = unsafe { found.as_ref() }.copied();
+    entry.and_then(|f| text::scaled_font(id, f)).unwrap_or(found)
 }
 
 extern "C" fn render_pause_hook(this: Ptr) {
@@ -163,7 +165,8 @@ extern "C" fn render_pause_hook(this: Ptr) {
 }
 
 extern "C" fn choice_render_hook(this: Ptr) {
-    let _event = text::BoxRender::enter(this as usize);
+    // SAFETY: the game passes its ChoiceBox as `this`.
+    let _event = text::BoxRender::enter(unsafe { Obj::from_ptr(this as *const c_void) });
     // SAFETY: the original ChoiceBox::OnRender on its own object.
     unsafe { CHOICE_RENDER_ORIG.get()(this) };
 }

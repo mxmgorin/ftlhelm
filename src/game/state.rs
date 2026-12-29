@@ -20,6 +20,12 @@ pub fn touchscreen_present() -> bool {
     unsafe { (api().touchscreen_present as *const u8).read() != 0 }
 }
 
+/// The ShipGraph of `ship`, a Ship.
+pub fn ship_graph(ship: Obj) -> Option<Obj> {
+    // SAFETY: ShipGraph::GetShipInfo with the ship's own id.
+    unsafe { Obj::from_ptr((api().ship_info)(ship.i32(SHIP_ID))) }
+}
+
 /// The id of `ship`'s room at point (`x`, `y`) of the ship; negative for none.
 pub fn room_at(ship: Obj, x: i32, y: i32) -> i32 {
     // SAFETY: Ship::GetSelectedRoomId on a ship of the game.
@@ -441,6 +447,23 @@ pub fn boxed_crew() -> Vec<(usize, Obj)> {
         return Vec::new();
     };
     gui.at(GUI_CREW_CONTROL + CREW_BOXES).vec_objs().filter_map(|(i, b)| Some((i, b.obj(CREWBOX_CREW)?))).collect()
+}
+
+/// A crew member's portrait, found again among the crew boxes each time it is drawn.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CrewPortrait(usize);
+
+impl CrewPortrait {
+    /// The portrait of `member`; None when it has no animation.
+    pub fn of(member: Obj) -> Option<CrewPortrait> {
+        member.obj(CREW_ANIM).map(|_| CrewPortrait(member.addr()))
+    }
+
+    /// The member's animation while it keeps a crew box; None once it is gone.
+    pub fn animation(self) -> Option<Obj> {
+        let (_, member) = boxed_crew().into_iter().find(|&(_, m)| m.addr() == self.0)?;
+        member.obj(CREW_ANIM)
+    }
 }
 
 pub fn crew_dead(member: Obj) -> bool {

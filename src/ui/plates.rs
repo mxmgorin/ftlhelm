@@ -14,7 +14,8 @@ use crate::config::settings::{
 use crate::game::actions::{move_drone, move_weapon};
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
-use crate::game::state::{self, Lockdown};
+use crate::game::resources;
+use crate::game::state::{self, CrewPortrait, Lockdown};
 
 /// Weapon art sits right of its texture's centre by this many texture pixels.
 pub(super) const WEAPON_ICON_SHIFT: f32 = 3.0;
@@ -99,7 +100,7 @@ fn crew_location(pl: &mut Plate, member: Obj) {
         return;
     }
     if let Some(sys) = state::system_in_room(member.i32(CREW_ROOM)) {
-        pl.corner_icon = sys.obj(SYSTEM_ICON).map(Obj::ptr);
+        pl.corner_icon = resources::system_icon(sys);
         pl.badge = state::system_name(sys.i32(SYSTEM_TYPE)).to_string();
     }
 }
@@ -208,7 +209,7 @@ pub(super) fn crew_plates() -> [Plate; WHEEL_SLOTS] {
         pl.bound = true;
         pl.available = true;
         pl.powered = state::crew_is_selected(member);
-        pl.portrait = member.obj(CREW_ANIM).map(Obj::ptr);
+        pl.portrait = CrewPortrait::of(member);
         crew_location(pl, member);
         pl.action = Some(Action::Key { code: KEY_F1 + i as i32, shift: false });
         pl.label = truncate_label(&state::display_text(member.at(CREW_BLUEPRINT + CREWBP_NAME)));
@@ -237,7 +238,7 @@ pub(super) fn system_plates() -> [Plate; WHEEL_SLOTS] {
         };
         pl.empty = false;
         show_power(pl, *sys);
-        pl.icon = sys.obj(SYSTEM_ICON).map(Obj::ptr);
+        pl.icon = resources::system_icon(*sys);
         pl.label = state::system_name(sys.i32(SYSTEM_TYPE)).to_string();
     }
     plates

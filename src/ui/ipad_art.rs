@@ -11,9 +11,10 @@ use std::cell::Cell;
 use std::ffi::CStr;
 
 use crate::app::layer::Layer;
-use crate::game::api::{GlColor, Ptr, Rect, api};
+use crate::game::api::Rect;
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
+use crate::game::resources::{self, init_button, replace_image_primitive};
 use crate::game::state;
 use crate::game::string::GameString;
 use crate::sys::util::log;
@@ -35,10 +36,6 @@ const STATION_BUTTONS: [(usize, &str); 2] =
     [(CREW_SAVE_STATIONS, "statusUI/button_station_assign"), (CREW_RETURN_STATIONS, "statusUI/button_station_return")];
 /// The state the game sizes a station button by.
 const BUTTON_ON_SUFFIX: &str = "_on.png";
-/// The beacon primitives as StarMap builds them: untinted, opaque, unturned.
-const WHITE: GlColor = GlColor::new(1.0, 1.0, 1.0, 1.0);
-const OPAQUE: f32 = 1.0;
-const UNTURNED: i32 = 0;
 
 /// A set of images swapped as one.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -88,53 +85,28 @@ pub fn swapped(name: &CStr) -> Option<String> {
 
 /// The size of image `name` as the game has it, swaps applied; None when it has none.
 fn image_size(name: &GameString) -> Option<(i32, i32)> {
-    let a = api();
-    // SAFETY: ResourceControl::GetImageId on the global resources and a std::string.
-    let texture = unsafe { Obj::from_ptr((a.image_id)(a.resources as Ptr, name.as_ptr())) }?;
-    Some((texture.i32(TEXTURE_W), texture.i32(TEXTURE_H)))
+    resources::texture(name).map(|t| t.size())
 }
 
 /// Builds the star map's beacon primitives again, each centred on its beacon.
 fn rebuild_beacons(map: Obj) {
-    let a = api();
     for (image, field) in BEACONS {
         let name = GameString::new(image);
         let Some((w, h)) = image_size(&name) else {
             continue;
         };
-        // SAFETY: ResourceControl::CreateImagePrimitive on the global resources and a std::string.
-        let built = unsafe {
-            (a.create_image_primitive)(
-                a.resources as Ptr,
-                name.as_ptr(),
-                -w / 2,
-                -h / 2,
-                UNTURNED,
-                WHITE,
-                OPAQUE,
-                false,
-            )
-        };
-        if let Some(old) = map.obj(field) {
-            // SAFETY: a primitive the star map built and holds only in this field.
-            unsafe { (a.destroy_primitive)(old.ptr()) };
-        }
-        map.set(field, built as usize);
+        replace_image_primitive(map, field, &name, -w / 2, -h / 2);
     }
 }
 
 /// Initialises the station buttons again, sized by their images as the game sizes them, and
 /// has their backgrounds drawn anew.
 fn rebuild_station_buttons(crew: Obj) {
-    let a = api();
     for (field, image) in STATION_BUTTONS {
         let Some((w, h)) = image_size(&GameString::new(&format!("{image}{BUTTON_ON_SUFFIX}"))) else {
             continue;
         };
-        let size = Rect { x: 0, y: 0, w, h };
-        let name = GameString::new(image);
-        // SAFETY: Button::OnInit on the crew control's own button, which frees what it held.
-        unsafe { (a.button_init)(crew.at(field).ptr(), name.as_ptr(), &size, &size, false) };
+        init_button(crew.at(field), &GameString::new(image), Rect { x: 0, y: 0, w, h });
     }
     crew.set(CREW_STATIONS_LAST_Y, i32::MIN);
 }
