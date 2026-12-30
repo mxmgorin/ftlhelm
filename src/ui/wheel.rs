@@ -170,6 +170,11 @@ impl WheelUi {
         self.plates[slot].bound && self.plates[slot].available
     }
 
+    /// The open wheel and its selected plate; None while no wheel is open or no plate selected.
+    pub fn selected(&self) -> Option<(usize, usize)> {
+        self.open.zip(self.sel)
+    }
+
     /// Whether wheel `index` is open, or the one open was opened from it.
     pub fn open_from(&self, index: usize) -> bool {
         self.open == Some(index) || self.parent.is_some_and(|(w, _)| w == index)
@@ -447,8 +452,8 @@ impl Layer {
     /// The bar, its control and the slot of the weapon or drone on the selected plate of a
     /// power wheel; None on other plates and on empty slots.
     fn selected_armament(&self) -> Option<(&'static Armament, Obj, usize)> {
-        let w = self.wheel.open?;
-        let Some(Action::Key { code, shift: false }) = self.wheel.plates[self.wheel.sel?].action else {
+        let (w, sel) = self.wheel.selected()?;
+        let Some(Action::Key { code, shift: false }) = self.wheel.plates[sel].action else {
             return None;
         };
         let (arm, slot) = armament_of(self.layout.wheels[w].kind, code)?;
@@ -668,7 +673,7 @@ impl Layer {
 
     /// Opens wheel `index` from the open one's selected plate, which back_wheel returns to.
     fn open_sub_wheel(&mut self, index: usize) {
-        let parent = self.wheel.open.zip(self.wheel.sel);
+        let parent = self.wheel.selected();
         self.open_wheel(index, Source::Plate);
         if self.wheel.open == Some(index) {
             self.wheel.parent = parent;
@@ -692,7 +697,7 @@ impl Layer {
     /// in place; an action wheel, or a settings wheel off a stepped setting, closes after, the
     /// others refill. The abilities key is remembered for repeat_ability.
     pub fn act_on_plate(&mut self) {
-        let (Some(w), Some(sel)) = (self.wheel.open, self.wheel.sel) else {
+        let Some((w, sel)) = self.wheel.selected() else {
             return;
         };
         if !self.wheel.pickable(sel) {
@@ -762,7 +767,7 @@ impl Layer {
     /// takes it for a negative dir, picking or dropping a weapon past its power; on the crew wheel,
     /// adds the member to the selection or drops them; on the settings wheel, steps the setting.
     pub fn adjust_plate(&mut self, dir: i32) {
-        let (Some(w), Some(sel)) = (self.wheel.open, self.wheel.sel) else {
+        let Some((w, sel)) = self.wheel.selected() else {
             return;
         };
         let kind = self.layout.wheels[w].kind;
