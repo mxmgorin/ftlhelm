@@ -23,7 +23,7 @@
 use std::collections::VecDeque;
 
 use crate::app::layer::Layer;
-use crate::game::actions::{MouseButton, toggle_pause};
+use crate::game::actions::{MouseButton, WindowPoint, toggle_pause};
 use crate::game::api::Rect;
 use crate::game::state;
 use crate::input::zones::{HudBox, ZoneKind, hud_boxes};
@@ -539,7 +539,7 @@ impl Layer {
                 break;
             }
             next += 1;
-            let at = self.frame_at(ev.x, ev.y);
+            let at = self.frame_at(WindowPoint { x: ev.x, y: ev.y });
             if self.debug {
                 log!("touch {} {} at {},{}: frame {:.0},{:.0}", ev.phase.name(), ev.id, ev.x, ev.y, at.0, at.1);
             }
@@ -1327,8 +1327,8 @@ mod tests {
             l.sync_cursor();
             assert!(l.touch_in_use());
             assert_eq!((l.cursor.last_x, l.cursor.last_y), (120, 110));
-            let (wx, wy) = (l.cursor.last_wx, l.cursor.last_wy);
-            assert_eq!(calls(), [Call::MouseMove(wx, wy)], "the game's mouse goes back to the touch");
+            let w = l.cursor.last_window;
+            assert_eq!(calls(), [Call::MouseMove(w.x, w.y)], "the game's mouse goes back to the touch");
             l.sync_cursor();
             assert!(calls().is_empty(), "the echo is handled once");
         });

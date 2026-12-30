@@ -2,7 +2,7 @@
 //! between zones, and the first item a screen opens on.
 
 use crate::app::layer::Layer;
-use crate::game::actions::mouse_move;
+use crate::game::actions::{WindowPoint, mouse_move};
 use crate::game::api::{Point, Rect};
 use crate::game::mem::Obj;
 use crate::game::offsets::*;
@@ -26,8 +26,7 @@ pub struct Cursor {
     /// The position last reported to the game, logical and in window pixels.
     pub last_x: i32,
     pub last_y: i32,
-    pub last_wx: i32,
-    pub last_wy: i32,
+    pub last_window: WindowPoint,
     /// The game's own cursor after our last move; a different one means it moved by itself.
     pub last_set: Point,
     pub synced: bool,
@@ -122,12 +121,12 @@ fn window_map() -> Option<WindowMap> {
 
 impl Layer {
     /// Maps a logical position to the window pixels the mouse handlers take.
-    pub fn to_window(&self, gx: f32, gy: f32) -> (i32, i32) {
+    pub fn to_window(&self, gx: f32, gy: f32) -> WindowPoint {
         let Some(m) = window_map() else {
-            return (gx as i32, gy as i32);
+            return WindowPoint { x: gx as i32, y: gy as i32 };
         };
         let axis = |g: f32, k: usize| ((g + m.offset[k] as f32) / m.scale[k]).round() as i32 + m.bar[k];
-        (axis(gx, 0), axis(gy, 1))
+        WindowPoint { x: axis(gx, 0), y: axis(gy, 1) }
     }
 
     /// Logical pixels per window pixel through the game's transform.
@@ -137,12 +136,12 @@ impl Layer {
 
     /// Maps window pixels to the logical position the game's transform gives them; the
     /// inverse of to_window.
-    pub fn logical_at(&self, wx: i32, wy: i32) -> (f32, f32) {
+    pub fn logical_at(&self, at: WindowPoint) -> (f32, f32) {
         let Some(m) = window_map() else {
-            return (wx as f32, wy as f32);
+            return (at.x as f32, at.y as f32);
         };
         let axis = |w: i32, k: usize| (w - m.bar[k]) as f32 * m.scale[k] - m.offset[k] as f32;
-        (axis(wx, 0), axis(wy, 1))
+        (axis(at.x, 0), axis(at.y, 1))
     }
 
     /// Adopts the game's cursor when something else moved it.
@@ -156,7 +155,7 @@ impl Layer {
                 log!("touch: mouse echo at {},{} put back", p.x, p.y);
             }
             let c = &mut self.cursor;
-            mouse_move(c.last_wx, c.last_wy, 0, 0, c.l_held, c.r_held);
+            mouse_move(c.last_window, (0, 0), c.l_held, c.r_held);
             c.last_set = state::mouse_point();
             return;
         }
@@ -166,7 +165,7 @@ impl Layer {
         (c.last_x, c.last_y) = (p.x, p.y);
         c.last_set = p;
         c.synced = true;
-        (self.cursor.last_wx, self.cursor.last_wy) = self.to_window(self.cursor.x, self.cursor.y);
+        self.cursor.last_window = self.to_window(self.cursor.x, self.cursor.y);
         if moved_elsewhere {
             self.cursor.moved_by_mouse = true;
             if self.debug && self.touch_in_use() {
@@ -182,10 +181,10 @@ impl Layer {
         if x == self.cursor.last_x && y == self.cursor.last_y {
             return;
         }
-        let (wx, wy) = self.to_window(self.cursor.x, self.cursor.y);
+        let at = self.to_window(self.cursor.x, self.cursor.y);
         let c = &mut self.cursor;
-        mouse_move(wx, wy, wx - c.last_wx, wy - c.last_wy, c.l_held, c.r_held);
-        (c.last_x, c.last_y, c.last_wx, c.last_wy) = (x, y, wx, wy);
+        mouse_move(at, (at.x - c.last_window.x, at.y - c.last_window.y), c.l_held, c.r_held);
+        (c.last_x, c.last_y, c.last_window) = (x, y, at);
         c.last_set = state::mouse_point();
     }
 
@@ -414,7 +413,7 @@ impl Layer {
     fn retest(&mut self) {
         let c = &mut self.cursor;
         if c.synced {
-            mouse_move(c.last_wx, c.last_wy, 0, 0, c.l_held, c.r_held);
+            mouse_move(c.last_window, (0, 0), c.l_held, c.r_held);
             c.last_set = state::mouse_point();
         }
     }
@@ -788,9 +787,9 @@ mod tests {
             g.app.set(l.capp_modifier_y, -40i32);
             g.app.set(l.capp_y_bar, 60i32);
             let layer = Layer::default();
-            let (wx, wy) = layer.to_window(640.0, 360.0);
-            assert_eq!((wx, wy), (320, 220));
-            assert_eq!(layer.logical_at(wx, wy), (640.0, 360.0));
+            let at = layer.to_window(640.0, 360.0);
+            assert_eq!(at, WindowPoint { x: 320, y: 220 });
+            assert_eq!(layer.logical_at(at), (640.0, 360.0));
         });
     }
 

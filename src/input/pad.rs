@@ -594,8 +594,8 @@ impl Layer {
     /// Makes the game hit-test its buttons at the cursor: a mouse move in place, in window
     /// pixels of the current transform.
     fn refresh_buttons(&mut self) {
-        (self.cursor.last_wx, self.cursor.last_wy) = self.to_window(self.cursor.x, self.cursor.y);
-        mouse_move(self.cursor.last_wx, self.cursor.last_wy, 0, 0, false, false);
+        self.cursor.last_window = self.to_window(self.cursor.x, self.cursor.y);
+        mouse_move(self.cursor.last_window, (0, 0), false, false);
     }
 
     /// Applies one frame of pad state: pointer sources move the cursor or flick between

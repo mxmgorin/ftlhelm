@@ -63,8 +63,7 @@ impl Layer {
         if let Some(v) = self.actions.volley.as_mut().filter(|v| !v.took && button == MouseButton::Left && down) {
             v.pressed = Some((self.cursor.x, self.cursor.y));
         }
-        let (wx, wy) = self.to_window(self.cursor.x, self.cursor.y);
-        mouse_button(button, down, wx, wy);
+        mouse_button(button, down, self.to_window(self.cursor.x, self.cursor.y));
         match button {
             MouseButton::Left => self.cursor.l_held = down,
             MouseButton::Right => self.cursor.r_held = down,
@@ -184,16 +183,15 @@ impl Layer {
             return;
         }
         self.actions.queued_wait = QUEUED_CLICK_FRAMES - 1;
-        let (wx, wy) = self.to_window(gx, gy);
+        let at = self.to_window(gx, gy);
         match self.actions.queued_phase {
-            0 => mouse_move(wx, wy, 0, 0, false, false),
-            1 => mouse_button(MouseButton::Left, true, wx, wy),
+            0 => mouse_move(at, (0, 0), false, false),
+            1 => mouse_button(MouseButton::Left, true, at),
             _ => {
-                mouse_button(MouseButton::Left, false, wx, wy);
+                mouse_button(MouseButton::Left, false, at);
                 self.actions.queued.remove(0);
                 if self.actions.queued.is_empty() {
-                    let (wx, wy) = self.to_window(self.cursor.x, self.cursor.y);
-                    mouse_move(wx, wy, 0, 0, false, false);
+                    mouse_move(self.to_window(self.cursor.x, self.cursor.y), (0, 0), false, false);
                 }
             }
         }

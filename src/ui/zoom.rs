@@ -25,6 +25,7 @@ use std::mem::ManuallyDrop;
 
 use crate::app::layer::Layer;
 use crate::config::settings::{ZOOM_AUTO, ZOOM_MAX, ZOOM_MIN};
+use crate::game::actions::WindowPoint;
 use crate::game::api::Rect;
 use crate::game::offsets::{GAME_H, GAME_W};
 use crate::game::state;
@@ -597,7 +598,7 @@ impl Layer {
             if !state::ship_view() || self.help.shown {
                 return;
             }
-            let anchor = self.frame_at(from.0.round() as i32, from.1.round() as i32);
+            let anchor = self.frame_at(WindowPoint { x: from.0.round() as i32, y: from.1.round() as i32 });
             self.zoom.begin_pinch(anchor, from);
         }
         self.zoom.pinch_to(to, scale);
@@ -617,12 +618,12 @@ impl Layer {
         }
     }
 
-    /// The frame point the screen shows at window pixel (`wx`, `wy`): through the zoomed
-    /// view, else through the game's own transform; on the frame's edge for a point past it.
-    pub fn frame_at(&self, wx: i32, wy: i32) -> (f32, f32) {
+    /// The frame point the screen shows at window pixel `at`: through the zoomed view, else
+    /// through the game's own transform; on the frame's edge for a point past it.
+    pub fn frame_at(&self, at: WindowPoint) -> (f32, f32) {
         let (x, y) = match (self.zoom.view, screen_size()) {
-            (Some(view), Some(screen)) => Blit::new(view, screen).to_frame(wx as f32, wy as f32),
-            _ => self.logical_at(wx, wy),
+            (Some(view), Some(screen)) => Blit::new(view, screen).to_frame(at.x as f32, at.y as f32),
+            _ => self.logical_at(at),
         };
         (clampf(x, 0.0, (GAME_W - 1) as f32), clampf(y, 0.0, (GAME_H - 1) as f32))
     }

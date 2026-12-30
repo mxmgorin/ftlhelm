@@ -130,12 +130,20 @@ pub fn toggle_pause() {
     tap_key(KEY_SPACE, false);
 }
 
-pub fn mouse_move(wx: i32, wy: i32, dx: i32, dy: i32, left: bool, right: bool) {
-    // SAFETY: the game's mouse handler on its CApp.
-    unsafe { (api().mouse_move)(state::app_ptr(), wx, wy, dx, dy, left, false, right) }
+/// A point in window pixels, as the game's mouse handlers take it.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub struct WindowPoint {
+    pub x: i32,
+    pub y: i32,
 }
 
-pub fn mouse_button(button: MouseButton, down: bool, wx: i32, wy: i32) {
+/// Moves the game's mouse to `at`, by `(dx, dy)` since the last move, with buttons held.
+pub fn mouse_move(at: WindowPoint, (dx, dy): (i32, i32), left: bool, right: bool) {
+    // SAFETY: the game's mouse handler on its CApp.
+    unsafe { (api().mouse_move)(state::app_ptr(), at.x, at.y, dx, dy, left, false, right) }
+}
+
+pub fn mouse_button(button: MouseButton, down: bool, at: WindowPoint) {
     let a = api();
     let f = match (button, down) {
         (MouseButton::Left, true) => a.lbutton_down,
@@ -144,7 +152,7 @@ pub fn mouse_button(button: MouseButton, down: bool, wx: i32, wy: i32) {
         (MouseButton::Right, false) => a.rbutton_up,
     };
     // SAFETY: the game's mouse handler on its CApp.
-    unsafe { f(state::app_ptr(), wx, wy) }
+    unsafe { f(state::app_ptr(), at.x, at.y) }
 }
 
 /// Selects the living crew member after the first selected one, wrapping.
